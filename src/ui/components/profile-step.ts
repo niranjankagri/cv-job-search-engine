@@ -4,11 +4,10 @@
  */
 import type { Controller } from '../../app/controller';
 import { SOURCE_INFO } from '../../jobs/source-factory';
-import { skillMatcher } from '../../knowledge';
+import { languageMatcher, skillMatcher } from '../../knowledge';
 import { CEFR, levelIn, type LanguageLevel } from '../../knowledge/languages';
 import { COUNTRIES } from '../../knowledge/places';
 import { LEVELS, type Level } from '../../knowledge/titles';
-import { languageMatcher } from '../../knowledge';
 import type { Profile, ProfileLanguage, ProfileSkill, SourceId } from '../../model/types';
 import { h } from '../dom';
 import { chipList } from './chip-list';
