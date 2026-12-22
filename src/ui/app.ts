@@ -10,11 +10,13 @@ import { h, mount } from './dom';
 import { cvStep } from './components/cv-step';
 import { profileStep } from './components/profile-step';
 import { renderList, resultsStep } from './components/results-step';
+import { renderResume, resumeStep } from './components/resume-step';
 
 const STEPS: ReadonlyArray<[Step, string]> = [
   ['cv', 'CV'],
   ['profile', 'Profile'],
   ['results', 'Jobs'],
+  ['resume', 'Resume'],
 ];
 
 export function startApp(root: HTMLElement, controller: Controller, now: () => Date = () => new Date()): void {
@@ -22,6 +24,7 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
   const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite', 'data-testid': 'status' });
   const main = h('main', { id: 'main' });
   let list: HTMLElement | undefined;
+  let resumeView: HTMLElement | undefined;
 
   const footer = h(
     'footer',
@@ -39,7 +42,7 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
     h(
       'p',
       {},
-      'Your CV is read in this browser and never sent anywhere. The profile and saved jobs stay in this browser. ',
+      'Your CV is read, and resumes are written, in this browser; nothing is sent anywhere. The profile and saved jobs stay in this browser. ',
       h(
         'button',
         { type: 'button', class: 'link danger', 'data-testid': 'forget', onclick: () => controller.forgetEverything() },
@@ -69,7 +72,7 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
         'ol',
         {},
         STEPS.map(([step, label], i) => {
-          const reachable = step === 'cv' || (step === 'profile' && !!state.profile) || (step === 'results' && state.jobs.length > 0);
+          const reachable = step === 'cv' || ((step === 'profile' || step === 'resume') && !!state.profile) || (step === 'results' && state.jobs.length > 0);
           return h(
             'li',
             {},
@@ -93,9 +96,14 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
     // Keep the keyboard focus on the same control across a re-render (chip inputs, checkboxes).
     const focusedId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
     list = undefined;
+    resumeView = undefined;
     if (state.step === 'cv') mount(main, cvStep(controller));
     else if (state.step === 'profile') mount(main, profileStep(controller));
-    else {
+    else if (state.step === 'resume') {
+      const resume = resumeStep(controller);
+      resumeView = resume.view;
+      mount(main, resume.element);
+    } else {
       const results = resultsStep(controller, now());
       list = results.list;
       mount(main, results.element);
@@ -114,7 +122,8 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
     const stepChanged =
       state.step !== previous.step ||
       (state.step === 'profile' && (state.profile !== previous.profile || state.sources !== previous.sources)) ||
-      (state.step === 'results' && (state.outcomes !== previous.outcomes || state.profile !== previous.profile));
+      (state.step === 'results' && (state.outcomes !== previous.outcomes || state.profile !== previous.profile)) ||
+      (state.step === 'resume' && state.resume?.revision !== previous.resume?.revision);
     if (stepChanged) {
       renderNav(state);
       renderStep(state);
@@ -129,6 +138,9 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
       (state.results !== previous.results || state.filters !== previous.filters || state.saved !== previous.saved)
     ) {
       renderList(list, controller, now());
+    } else if (resumeView && state.resume !== previous.resume) {
+      // The user is typing: refresh what depends on the text, leave the editor (and the cursor) alone.
+      renderResume(resumeView, controller);
     }
     if (state.jobs !== previous.jobs || state.profile !== previous.profile) renderNav(state);
   });

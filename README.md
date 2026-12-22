@@ -8,15 +8,20 @@
 A job search for anyone, in any field, that starts from a CV. Drop in a CV (PDF, Word or text); the app reads a
 profile from it (roles, skills, years, level, languages, where you live), searches four public job boards with that
 profile, and ranks every posting for you, **with the reasons for each score**. Edit the profile and the ranking
-changes at once.
+changes at once. Then press "Create resume" on a job, or paste any job description, and it writes **a resume for
+that job** out of your own CV, as Word, PDF or text.
 
 It runs entirely in the browser: **the CV is never uploaded**. The only requests leave for the job boards, and they
 carry search words (a role like "QA Engineer"), never the CV. The profile and saved jobs stay in the browser's
-storage until you press "Forget everything".
+storage until you press "Forget everything"; the CV's text and the resumes are not stored at all.
 
 | 1. CV | 2. Profile read from it | 3. Ranked jobs, with reasons |
 |---|---|---|
 | ![Choose a CV](docs/images/cv.png) | ![Profile](docs/images/profile.png) | ![Results](docs/images/results.png) |
+
+**4. A resume for one of those jobs**
+
+![Resume](docs/images/resume.png)
 
 The screenshots are a real search (22 Dec 2026) with the fictional sample CV "Marketing Manager, Berlin".
 
@@ -53,6 +58,27 @@ nurse should not see "Senior Software Engineer, remote worldwide" in the middle 
 language you lack is capped at 59, so a "Strong match" (70+) always means "apply now". Each card shows the reasons:
 `+` what fits, `−` what does not, `!` what you should know before applying.
 
+## A resume for the job
+
+Step 4 rebuilds the CV around one job (`src/resume`). One rule stands above the others: **it never claims anything
+the CV does not say**.
+
+| Part | What is tailored |
+|---|---|
+| Headline | one of your own titles when the job's title names it; otherwise unchanged |
+| Summary | yours, plus one sentence with your matching skills it did not mention (English CVs only) |
+| Skills | those the job asks for first, in the job's order, in the words your CV uses |
+| Experience, projects | the bullets closest to the job move to the top of their own entry; jobs, dates and wording stay |
+| Everything else | as in the CV, under its own headings |
+
+The page lists what was changed, and compares the job with the resume: skills **shown in your experience**, skills
+**only listed**, and skills **not in your CV**. A missing skill is added only when you press it to confirm you have it.
+A test checks for each sample CV that no experience line is lost and that every word of the resume comes from the CV
+or from the app's few fixed words.
+
+Everything can be edited, with a live preview. The Word file is one column with real headings and lists, which
+applicant tracking systems read well; it is written in the browser by a small ZIP and WordprocessingML writer, no library.
+
 ## Job boards
 
 | Board | What it has | Notes |
@@ -74,6 +100,7 @@ src/
   cv/          file readers (PDF via pdf.js, .docx via its own small ZIP reader, text), sections, dates, profile parser
   jobs/        board adapters (strategy) made by a source factory, HTTP with timeout, cache, query builder, search
   match/       posting features, scoring rules (strategy, one class per rule), scorer
+  resume/      CV lines to typed lines, tailoring, what the job asks for, Word writer
   app/         controller (all user actions; services injected), store (observer), browser storage
   ui/          components built with a tiny DOM builder (text only, never innerHTML), app shell
 ```
@@ -89,14 +116,14 @@ src/
 
 | Suite | Count | What |
 |---|---:|---|
-| Unit (Vitest) | 116 | knowledge, CV parsing of three sample CVs, dates, readers (real PDF/.docx fixtures), board adapters on recorded answers, every rule, scorer, controller flow, storage |
-| End-to-end (Playwright) | 18 | CV → profile → jobs in a real browser (desktop + mobile), PDF and Word upload, editing re-ranks, filters, saved jobs after reload, a board down, "Forget everything", axe accessibility, keyboard only |
+| Unit (Vitest) | 147 | knowledge, CV parsing of three sample CVs, dates, readers (real PDF/.docx fixtures), board adapters on recorded answers, every rule, scorer, resume tailoring and Word file, controller flow, storage |
+| End-to-end (Playwright) | 24 | CV → profile → jobs in a real browser (desktop + mobile), PDF and Word upload, editing re-ranks, filters, saved jobs after reload, a resume from a job or a pasted description, its Word/text download and print view, a board down, "Forget everything", axe accessibility, keyboard only |
 | Live contract | 8 | each real board answers, allows browser calls (CORS) and still parses into jobs; weekly in CI |
 
 Test data comes from builders (`aProfile().withSkills('Java').livingIn('IN').build()`, `aJob().remoteFor('US Only')`)
 and page objects (`e2e/pages`). The end-to-end tests answer the four boards from `tests/fixtures/api` and fix the
 clock at 22 Dec 2026, so they need no internet and give the same scores every run. Unit coverage: 98% of lines,
-88% of branches (CI fails below 85% lines / 75% branches).
+89% of branches (CI fails below 85% lines / 75% branches).
 
 ## Run it
 
@@ -118,6 +145,8 @@ retakes the screenshots against the real boards (with `npm run preview` running)
   may call. Nursing, trades and similar CVs therefore often find few postings; the app says so instead of filling
   the list with poor matches.
 - Rule-based reading: a CV in an unusual layout may need its profile corrected by hand (that is why step 2 exists).
+- The resume rearranges your CV; it does not write new sentences about your work. An unusual layout may need lines
+  sorted by hand in the editor. A new resume needs the CV again after a reload.
 - Scanned PDFs (images of text) cannot be read; the app says so.
 
 The sample CVs in `public/samples` are fictional. MIT licence.

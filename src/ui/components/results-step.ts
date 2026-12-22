@@ -60,7 +60,12 @@ export function renderList(container: HTMLElement, controller: Controller, now: 
     container,
     summary,
     ...(empty ? [empty] : []),
-    ...visible.slice(0, 100).map((r) => jobCard(r, r.job.id in state.saved, now, () => controller.toggleSaved(r.job))),
+    ...visible.slice(0, 100).map((r) => 
+      jobCard(r, r.job.id in state.saved, now, {
+        onSave: () => controller.toggleSaved(r.job),
+        onResume: () => controller.createResumeForJob(r.job),
+      }),
+    ),
   );
 }
 

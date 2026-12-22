@@ -5,6 +5,8 @@
  * heading when it is short, contains one of those words, and is not a sentence (no full stop, few words). Text
  * before the first heading is the header: name, headline and contact details.
  */
+import { languageMatcher } from '../knowledge';
+
 export type SectionKind =
   | 'header'
   | 'summary'
@@ -53,7 +55,11 @@ export function splitSections(text: string): Section[] {
     const kind = headingKind(line);
     // "Skills: Java, Python, SQL" is a heading and its first content line in one.
     const inline = kind ? undefined : /^([^:]{2,40}):\s*(\S.*)$/.exec(line);
-    const inlineKind = inline?.[1] ? headingKind(inline[1]) : undefined;
+    const named = inline?.[1] ? headingKind(inline[1]) : undefined;
+    // "Languages: Java, Python" inside the skills section is a group of skills, not the spoken languages.
+    const isSkillGroup =
+      current.kind === 'skills' && named === 'languages' && languageMatcher().find(inline?.[2] ?? '').length === 0;
+    const inlineKind = isSkillGroup ? undefined : named;
     if (kind) {
       sections.push(current);
       current = { kind, heading: line, lines: [] };

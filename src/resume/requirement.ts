@@ -1,0 +1,92 @@
+/**
+ * What a job asks for, and how much of it a resume shows.
+ *
+ * The match is measured on the resume's own text, not on the profile: editing the resume changes it at once, and it
+ * answers the question a recruiter (or their software) asks: "is it on the page?"
+ */
+import { isSoftSkill, skillMatcher } from '../knowledge';
+import { TermMatcher } from '../knowledge/term-matcher';
+import { requiredYears } from '../match/job-features';
+import type { Profile } from '../model/types';
+import { resumeToText, type Resume } from './resume';
+
+/** The job a resume is written for: a posting from the results, or a description the user pasted. */
+export interface JobTarget {
+  readonly title: string;
+  readonly company: string;
+  readonly text: string;
+}
+
+export interface AskedSkill {
+  /** Dictionary name, which groups wordings ("CRM" for Salesforce). Used to compare. */
+  readonly name: string;
+  /** The job's own word for it. Used to show. */
+  readonly label: string;
+}
+
+export interface Requirement {
+  /** Skills the job names, in its order: dictionary skills, then the profile's own unlisted ones. */
+  readonly skills: readonly AskedSkill[];
+  readonly years?: number;
+}
+
+/**
+ * Skills of `text` with the words the text uses for them, in order of appearance, without soft skills.
+ * `extra` are skills the dictionary does not know.
+ */
+export function skillWordings(text: string, extra: readonly string[] = []): Map<string, string[]> {
+  const found = new Map([...skillMatcher().wordings(text)].filter(([name]) => !isSoftSkill(name)));
+  if (extra.length) {
+    for (const [name, words] of new TermMatcher(extra.map((e) => ({ name: e }))).wordings(text)) {
+      if (!found.has(name)) found.set(name, words);
+    }
+  }
+  return found;
+}
+
+/** Profile skills that are not in the dictionary. */
+export const customSkills = (profile: Profile): string[] =>
+  profile.skills.map((s) => s.name).filter((name) => !skillMatcher().canonicalName(name));
+
+export function readRequirement(target: JobTarget, profile: Profile): Requirement {
+  const years = requiredYears(target.text);
+  const found = skillWordings(`${target.title}\n${target.text}`, customSkills(profile));
+  return {
+    skills: [...found].map(([name, words]) => ({ name, label: words[0] ?? name })),
+    ...(years ? { years } : {}),
+  };
+}
+
+export interface MatchedSkill extends AskedSkill {
+  /**
+   * Set when the resume has this skill in other words than the job's ("HubSpot" where the job says "Marketo").
+   * The user should check these: another word for the same thing, or a different tool of the same kind?
+   */
+  readonly yourWord?: string;
+}
+
+export interface MatchReport {
+  /** Asked for, and shown in the experience or projects: the strongest evidence. */
+  readonly proven: readonly MatchedSkill[];
+  /** Asked for and on the resume, but no job or project mentions it. */
+  readonly listedOnly: readonly MatchedSkill[];
+  /** Asked for and not on the resume. */
+  readonly missing: readonly AskedSkill[];
+}
+
+export function matchReport(requirement: Requirement, resume: Resume): MatchReport {
+  const extra = requirement.skills.map((s) => s.name).filter((name) => !skillMatcher().canonicalName(name));
+  const evidence = resume.sections.filter((s) => s.kind === 'experience' || s.kind === 'projects');
+  const proven = skillWordings(evidence.flatMap((s) => s.lines.map((l) => l.text)).join('\n'), extra);
+  const shown = skillWordings(resumeToText(resume), extra);
+  const describe = (skill: AskedSkill): MatchedSkill => {
+    const words = shown.get(skill.name) ?? [];
+    const same = words.some((word) => word.toLowerCase() === skill.label.toLowerCase());
+    return same || !words[0] ? skill : { ...skill, yourWord: words[0] };
+  };
+  return {
+    proven: requirement.skills.filter((s) => proven.has(s.name)).map(describe),
+    listedOnly: requirement.skills.filter((s) => shown.has(s.name) && !proven.has(s.name)).map(describe),
+    missing: requirement.skills.filter((s) => !shown.has(s.name)),
+  };
+}

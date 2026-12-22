@@ -93,7 +93,7 @@ test.describe('results', () => {
 });
 
 test.describe('accessibility', () => {
-  test('no serious axe violations on any step @mobile', async ({ cv, profile, results, page }) => {
+  test('no serious axe violations on any step @mobile', async ({ cv, profile, results, resume, page }) => {
     const check = async () => {
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
       expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
@@ -104,6 +104,9 @@ test.describe('accessibility', () => {
     await check();
     await profile.findJobs();
     await expect(results.job(0).root).toBeVisible();
+    await check();
+    await results.job(0).resumeButton.click();
+    await expect(resume.preview).toBeVisible();
     await check();
   });
 

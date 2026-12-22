@@ -1,6 +1,6 @@
 // README screenshots from the running preview (npm run build && npm run preview), against the REAL job boards:
 //   node scripts/screenshots.mjs [baseUrl]
-// Writes docs/images/{cv,profile,results}.png and prints the top results, so the README shows a real search.
+// Writes docs/images/{cv,profile,results,resume}.png and prints the top results, so the README shows a real search.
 import { chromium } from '@playwright/test';
 
 const base = process.argv[2] ?? 'http://localhost:5180/';
@@ -25,6 +25,9 @@ const count = await page.getByTestId('result-count').textContent();
 const top = await page.locator('[data-testid="job"]').evaluateAll((jobs) =>
   jobs.slice(0, 8).map((j) => `${j.querySelector('.number')?.textContent} ${j.querySelector('h3')?.textContent} | ${j.querySelector('.facts')?.textContent}`),
 );
+await page.locator('[data-testid="job"]').first().getByRole('button', { name: /^Create resume/ }).click();
+await page.getByTestId('resume-preview').waitFor();
+await page.screenshot({ path: 'docs/images/resume.png' });
 console.log({ status, count, errors });
 console.log(top.join('\n'));
 await browser.close();

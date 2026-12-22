@@ -11,6 +11,9 @@ import { search } from '../jobs/search-service';
 import { createSources, sourceInfo } from '../jobs/source-factory';
 import { Scorer } from '../match/scorer';
 import type { Job, Profile, SourceId } from '../model/types';
+import type { AskedSkill, JobTarget } from '../resume/requirement';
+import { textToLines, type Resume, type ResumeSection } from '../resume/resume';
+import { tailorResume } from '../resume/tailor';
 import type { AppStorage } from './storage';
 import { DEFAULT_FILTERS, Store, type AppState, type Filters } from './store';
 
@@ -65,7 +68,15 @@ export class Controller {
     }
     const profile = parseProfile(text, this.now());
     this.deps.storage.saveProfile(profile);
-    this.store.update({ profile, step: 'profile', status: { kind: 'idle', message: '' }, results: [], jobs: [] });
+    this.store.update({
+      profile,
+      cvText: text,
+      resume: undefined,
+      step: 'profile',
+      status: { kind: 'idle', message: '' },
+      results: [],
+      jobs: [],
+    });
   }
 
   async readCvFile(file: File): Promise<void> {
@@ -134,6 +145,67 @@ export class Controller {
 
   setFilters(change: Partial<Filters>): void {
     this.store.update((state) => ({ filters: { ...state.filters, ...change } }));
+  }
+
+  /** Resume for a posting from the results. */
+  createResumeForJob(job: Job): void {
+    this.createResume({ title: job.title, company: job.company, text: [job.tags.join(', '), job.description].join('\n') });
+  }
+
+  /** Resume for any job: the CV rebuilt around what `target` asks for. Replaces the current draft. */
+  createResume(target: JobTarget): void {
+    const { profile, cvText, resume } = this.store.get();
+    if (!profile) return;
+    if (!cvText) {
+      // After a reload the profile is still here but the CV is not: the resume step explains that.
+      this.goTo('resume');
+      return;
+    }
+    if (!target.text.trim() && !target.title.trim()) {
+      this.fail('Paste the job description first.');
+      return;
+    }
+    this.store.update({
+      resume: { target, ...tailorResume(cvText, profile, target), revision: (resume?.revision ?? 0) + 1 },
+      step: 'resume',
+      status: { kind: 'idle', message: '' },
+    });
+  }
+
+  editResume(change: Partial<Omit<Resume, 'sections'>>): void {
+    this.changeDraft((resume) => ({ ...resume, ...change }));
+  }
+
+  editResumeSection(index: number, text: string): void {
+    this.changeDraft((resume) => ({
+      ...resume,
+      sections: resume.sections.map((s, i) => (i === index ? { ...s, lines: textToLines(text, s.lines) } : s)),
+    }));
+  }
+
+  /** The user says they do have a skill the job asks for: it joins the profile and the resume's skills. */
+  confirmSkill({ name, label }: AskedSkill): void {
+    const { profile, resume } = this.store.get();
+    if (!profile || !resume) return;
+    if (!profile.skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+      this.updateProfile({ ...profile, skills: [...profile.skills, { name, core: false, source: 'user' }] });
+    }
+    this.changeDraft((current) => {
+      const index = current.sections.findIndex((s) => s.kind === 'skills');
+      const section: ResumeSection = current.sections[index] ?? { kind: 'skills', heading: 'Skills', lines: [] };
+      const [first, ...rest] = section.lines;
+      const text = first ? `${first.text}, ${label}` : label;
+      const changed: ResumeSection = { ...section, lines: [{ kind: first?.kind ?? 'text', text }, ...rest] };
+      if (index < 0) return { ...current, sections: [changed, ...current.sections] };
+      return { ...current, sections: current.sections.map((s, i) => (i === index ? changed : s)) };
+    }, true);
+  }
+
+  private changeDraft(change: (resume: Resume) => Resume, rebuildEditor = false): void {
+    const draft = this.store.get().resume;
+    if (!draft) return;
+    const revision = draft.revision + (rebuildEditor ? 1 : 0);
+    this.store.update({ resume: { ...draft, resume: change(draft.resume), revision } });
   }
 
   goTo(step: AppState['step']): void {

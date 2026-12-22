@@ -1,6 +1,6 @@
 /**
  * Test fixture: a page whose job boards answer from tests/fixtures/api, a fixed clock (22 Dec 2026, so job ages
- * and scores are stable), console errors collected, and the three page objects ready to use.
+ * and scores are stable), console errors collected, and the four page objects ready to use.
  *
  *   test('...', async ({ cv, profile, results, boards }) => { ... })
  */
@@ -9,6 +9,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { CvPage } from '../pages/cv-page';
 import { ProfilePage } from '../pages/profile-page';
 import { ResultsPage } from '../pages/results-page';
+import { ResumePage } from '../pages/resume-page';
 
 export const BOARDS = {
   remotive: 'https://remotive.com/api/**',
@@ -55,6 +56,7 @@ interface Fixtures {
   cv: CvPage;
   profile: ProfilePage;
   results: ResultsPage;
+  resume: ResumePage;
   consoleErrors: string[];
 }
 
@@ -80,6 +82,7 @@ export const test = base.extend<Fixtures>({
   },
   profile: async ({ page }, use) => use(new ProfilePage(page)),
   results: async ({ page }, use) => use(new ResultsPage(page)),
+  resume: async ({ page }, use) => use(new ResumePage(page)),
 });
 
 export { expect };

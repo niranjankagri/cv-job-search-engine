@@ -5,8 +5,17 @@
  */
 import type { SourceOutcome } from '../jobs/search-service';
 import type { Job, Profile, ScoredJob, SourceId } from '../model/types';
+import type { JobTarget } from '../resume/requirement';
+import type { TailoredResume } from '../resume/tailor';
 
-export type Step = 'cv' | 'profile' | 'results';
+export type Step = 'cv' | 'profile' | 'results' | 'resume';
+
+/** The resume being written: for which job, what was tailored, and the current (edited) text. */
+export interface ResumeDraft extends TailoredResume {
+  readonly target: JobTarget;
+  /** Goes up when the app changes the resume (not when the user types), so the page knows to rebuild the editor. */
+  readonly revision: number;
+}
 
 export interface Filters {
   readonly minScore: number;
@@ -42,6 +51,9 @@ export interface AppState {
   readonly outcomes: readonly SourceOutcome[];
   readonly filters: Filters;
   readonly saved: Readonly<Record<string, Job>>;
+  /** The CV as read. In memory only, never stored: after a reload a new resume needs the CV again. */
+  readonly cvText?: string;
+  readonly resume?: ResumeDraft;
 }
 
 type Listener = (state: AppState, previous: AppState) => void;

@@ -15,7 +15,12 @@ const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
 
 const ICON: Readonly<Record<Reason['kind'], string>> = { plus: '+', minus: '−', warning: '!', info: '·' };
 
-export function jobCard(result: ScoredJob, saved: boolean, now: Date, onSave: () => void): HTMLElement {
+export interface JobActions {
+  readonly onSave: () => void;
+  readonly onResume: () => void;
+}
+
+export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, onResume }: JobActions): HTMLElement {
   const { job } = result;
   const source = sourceInfo(job.source);
   const facts = [
@@ -62,6 +67,11 @@ export function jobCard(result: ScoredJob, saved: boolean, now: Date, onSave: ()
           'button',
           { type: 'button', class: 'secondary', 'aria-pressed': saved ? 'true' : 'false', onclick: onSave },
           saved ? 'Saved ✓' : 'Save',
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'secondary', 'aria-label': `Create resume for ${job.title}`, onclick: onResume },
+          'Create resume',
         ),
       ),
     ),

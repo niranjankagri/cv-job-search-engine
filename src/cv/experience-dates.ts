@@ -77,6 +77,11 @@ export function findIntervals(text: string, today: Date = new Date()): Interval[
   return intervals;
 }
 
+/** Does the text name a period ("Mar 2021 - Present", "since 2019")? */
+export const hasDateRange = (text: string): boolean => withoutDateRanges(text) !== text;
+
+export const withoutDateRanges = (text: string): string => text.replace(RANGE, '').replace(SINCE, '');
+
 /** Total months covered by the intervals, overlaps counted once. */
 export function coveredMonths(intervals: readonly Interval[]): number {
   const sorted = [...intervals].sort((a, b) => a.start - b.start);
