@@ -111,12 +111,39 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding:
 .tag.lack { background: var(--lack-bg); color: #8a2f14; }
 .job-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
+.resume-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
+.resume-layout > * { min-width: 0; }
+.changes { margin: 0 0 1rem; padding-left: 1.2rem; }
+.match-list { margin: 0 0 0.75rem; }
+.match-list h4 { margin: 0.5rem 0 0.25rem; font-size: 0.95rem; }
+.tag.listed { background: #fff4e5; color: #7a4b00; }
+button.tag { border: 1px solid #c98a76; cursor: pointer; }
+.resume-paper { border: 1px solid var(--line); border-radius: 4px; padding: 1.5rem; background: #fff; font-size: 0.92rem; overflow-wrap: anywhere; }
+.resume-paper h3 { margin: 0; font-size: 1.5rem; color: var(--brand); }
+.resume-paper h4 { margin: 1rem 0 0.35rem; color: var(--brand); border-bottom: 1px solid var(--brand); }
+.resume-paper p { margin: 0 0 0.25rem; }
+.resume-paper ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
+.resume-paper .entry { font-weight: 700; margin-top: 0.5rem; }
+.resume-paper .detail, .resume-paper .contact { color: #444; }
+.resume-paper .headline { font-size: 1.05rem; }
+
 footer { margin-top: 2rem; color: var(--muted); font-size: 0.9rem; }
 footer a { color: var(--brand); }
 
 @media (max-width: 640px) {
-  .grid, .field-row { grid-template-columns: 1fr; }
+  .grid, .field-row, .resume-layout { grid-template-columns: 1fr; }
   .job { grid-template-columns: 1fr; }
   .score { flex-direction: row; gap: 0.5rem; justify-content: flex-start; }
   .toolbar input[type='search'] { width: 100%; }
+}
+
+/* "Print or save as PDF" prints the resume alone. */
+@media print {
+  @page { margin: 18mm; }
+  :root, body { background: #fff; }
+  header, footer, .status, .skip, .no-print { display: none !important; }
+  .app, .step, .resume-layout, .resume-paper { display: block; max-width: none; margin: 0; padding: 0; border: none; }
+  .resume-paper { font-size: 10.5pt; }
+  .resume-paper h4, .resume-paper .entry, .resume-paper .detail { break-after: avoid; }
+  .resume-paper li { break-inside: avoid; }
 }

@@ -29,6 +29,11 @@ export function looksLikeName(line: string): boolean {
   return words.every((word) => /^\p{Lu}[\p{L}'’-]*\.?$/u.test(word)) && !titleMatcher().find(line).length;
 }
 
+/** A header line the way the profile stores its headline: "QA Lead · Pune" and "QA Lead | Pune" are the same. */
+export const parseHeadline = (line: string): string => line.replace(/\s*[|•·]\s*/g, ' | ').trim();
+
+export const headerLines = (sections: readonly Section[]): string[] => linesOf(sections, 'header');
+
 function headerParts(header: readonly string[]): { name?: string; headline: string } {
   const lines = header.slice(0, 8).filter((line) => !CONTACT.test(line));
   const nameLine = lines.find(looksLikeName);
@@ -36,7 +41,7 @@ function headerParts(header: readonly string[]): { name?: string; headline: stri
     lines.find((line) => line !== nameLine && titleMatcher().find(line).length > 0) ??
     lines.find((line) => line !== nameLine && line.length <= 80 && !/[.!?]$/.test(line)) ??
     '';
-  return { ...(nameLine ? { name: nameLine } : {}), headline: headline.replace(/\s*[|•·]\s*/g, ' | ').trim() };
+  return { ...(nameLine ? { name: nameLine } : {}), headline: parseHeadline(headline) };
 }
 
 function findTitles(headline: string, sections: readonly Section[]): string[] {
@@ -145,7 +150,7 @@ export function levelFrom(years: number, titles: readonly string[]): Level {
 /** Builds the profile. `today` is a parameter so tests do not depend on the date they run. */
 export function parseProfile(text: string, today: Date = new Date()): Profile {
   const sections = splitSections(text);
-  const header = linesOf(sections, 'header');
+  const header = headerLines(sections);
   const { name, headline } = headerParts(header);
   const titles = findTitles(headline, sections);
   const experience = linesOf(sections, 'experience').join('\n');

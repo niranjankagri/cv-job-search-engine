@@ -10,6 +10,7 @@ export class JobCard {
   readonly missingSkills: Locator;
   readonly saveButton: Locator;
   readonly viewLink: Locator;
+  readonly resumeButton: Locator;
 
   constructor(readonly root: Locator) {
     this.score = root.locator('.score .number');
@@ -19,6 +20,7 @@ export class JobCard {
     this.matchedSkills = root.locator('.tag.have');
     this.missingSkills = root.locator('.tag.lack');
     this.saveButton = root.getByRole('button', { name: /^Save/ });
+    this.resumeButton = root.getByRole('button', { name: /^Create resume for / });
     this.viewLink = root.getByRole('link', { name: /^View on / });
   }
 

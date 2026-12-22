@@ -83,8 +83,29 @@ export class TermMatcher {
   /** Every dictionary term found in `text`, with its count, in order of first appearance. */
   find(text: string): TermHit[] {
     const counts = new Map<string, number>();
+    for (const hit of this.hits(text)) counts.set(hit.name, (counts.get(hit.name) ?? 0) + 1);
+    return [...counts].map(([name, count]) => ({ name, count }));
+  }
+
+  /** How the text itself words each term it has: "Salesforce" for CRM. Every wording once, in order. */
+  wordings(text: string): Map<string, string[]> {
+    const found = new Map<string, string[]>();
+    const hits = this.hits(text);
+    // The two alternations are searched separately, so "Looker" is also found inside "Looker Studio".
+    const inside = (a: { index: number; alias: string }, b: { index: number; alias: string }) =>
+      a.alias.length < b.alias.length && a.index >= b.index && a.index + a.alias.length <= b.index + b.alias.length;
+    for (const hit of hits) {
+      const { name, alias } = hit;
+      if (hits.some((other) => other.name === name && inside(hit, other))) continue;
+      const list = found.get(name) ?? [];
+      if (!list.some((known) => known.toLowerCase() === alias.toLowerCase())) found.set(name, [...list, alias]);
+    }
+    return found;
+  }
+
+  private hits(text: string): { index: number; name: string; alias: string }[] {
     const normalized = normalizeText(text);
-    const hits: { index: number; name: string }[] = [];
+    const hits: { index: number; name: string; alias: string }[] = [];
     for (const [regex, key] of [
       [this.insensitive, (m: string) => m.toLowerCase()],
       [this.sensitive, (m: string) => m],
@@ -94,12 +115,10 @@ export class TermMatcher {
       for (const match of normalized.matchAll(regex)) {
         const alias = match[1] ?? '';
         const name = this.canonical.get(key(alias));
-        if (name) hits.push({ index: match.index ?? 0, name });
+        if (name) hits.push({ index: match.index ?? 0, name, alias });
       }
     }
-    hits.sort((a, b) => a.index - b.index);
-    for (const hit of hits) counts.set(hit.name, (counts.get(hit.name) ?? 0) + 1);
-    return [...counts].map(([name, count]) => ({ name, count }));
+    return hits.sort((a, b) => a.index - b.index);
   }
 
   /** Canonical name for one alias typed by the user, or undefined when the dictionary does not know it. */

@@ -218,3 +218,74 @@ describe('saved jobs, filters, storage', () => {
     expect(seen).toEqual(['30->50']);
   });
 });
+
+describe('resume for a job', () => {
+  const withJobs = async () => {
+    const all = setup();
+    await all.controller.readSample('software-tester');
+    await all.controller.findJobs();
+    return all;
+  };
+  const skills = (state: AppState) => state.resume?.resume.sections.find((s) => s.kind === 'skills')?.lines[0]?.text;
+
+  it('writes one for a posting; the CV text is never stored', async () => {
+    const { controller, store } = await withJobs();
+    controller.createResumeForJob(controller.store.get().results[0]!.job);
+    const state = controller.store.get();
+    expect(state).toMatchObject({ step: 'resume', resume: { target: { title: 'Senior QA Automation Engineer' }, revision: 1 } });
+    const stored = Array.from({ length: store.length }, (_, i) => store.getItem(store.key(i) ?? '')).join();
+    expect(stored).not.toContain('Northwind');
+  });
+
+  it('edits keep the revision; a confirmed skill joins the resume and the profile once', async () => {
+    const { controller } = await withJobs();
+    controller.createResume({ title: 'QA', company: '', text: 'Salesforce and Java' });
+    controller.editResume({ headline: 'Tester' });
+    controller.editResumeSection(0, '- New summary');
+    expect(controller.store.get().resume).toMatchObject({
+      revision: 1,
+      resume: { headline: 'Tester', sections: [{ lines: [{ kind: 'bullet', text: 'New summary' }] }, {}, {}, {}, {}] },
+    });
+    const skill = controller.store.get().resume!.requirement.skills.find((s) => s.label === 'Salesforce')!;
+    controller.confirmSkill(skill);
+    controller.confirmSkill(skill);
+    const state = controller.store.get();
+    expect(skills(state)).toContain('Salesforce');
+    expect(state.resume?.resume.headline).toBe('Tester');
+    expect(state.profile?.skills.filter((s) => s.name === 'CRM')).toEqual([{ name: 'CRM', core: false, source: 'user' }]);
+  });
+
+  it('confirming a skill makes a skills section when there is none', () => {
+    const { controller } = setup();
+    controller.readCv('Jo Roe\nBaker\nI bake bread every day in a small town.');
+    controller.createResume({ title: 'Baker', company: '', text: 'Salesforce' });
+    controller.confirmSkill({ name: 'CRM', label: 'Salesforce' });
+    expect(skills(controller.store.get())).toBe('Salesforce');
+  });
+
+  it('needs a description, a profile, and (after a reload) the CV again', async () => {
+    const { controller, storage } = await withJobs();
+    controller.createResume({ title: ' ', company: '', text: '' });
+    expect(controller.store.get()).toMatchObject({ step: 'results', status: { message: 'Paste the job description first.' } });
+    const reloaded = new Controller({ storage, http: fixtureHttp, loadSample: async () => '' });
+    reloaded.createResume({ title: 'QA', company: '', text: 'Java' });
+    expect(reloaded.store.get()).toMatchObject({ step: 'resume' });
+    expect(reloaded.store.get().resume).toBeUndefined();
+    const empty = setup().controller;
+    empty.createResume({ title: 'QA', company: '', text: 'Java' });
+    empty.confirmSkill({ name: 'Java', label: 'Java' });
+    empty.editResume({ name: 'x' });
+    expect(empty.store.get()).toMatchObject({ step: 'cv' });
+  });
+
+  it('another CV and "Forget everything" drop the draft', async () => {
+    const { controller } = await withJobs();
+    controller.createResume({ title: 'QA', company: '', text: 'Java' });
+    await controller.readSample('nurse');
+    expect(controller.store.get().resume).toBeUndefined();
+    controller.createResume({ title: 'Nurse', company: '', text: 'Wound care' });
+    controller.forgetEverything();
+    expect(controller.store.get().resume).toBeUndefined();
+    expect(controller.store.get().cvText).toBeUndefined();
+  });
+});

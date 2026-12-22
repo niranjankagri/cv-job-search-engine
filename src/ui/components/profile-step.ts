@@ -222,6 +222,7 @@ export function profileStep(controller: Controller): HTMLElement {
       'div',
       { class: 'actions' },
       h('button', { type: 'button', class: 'primary', 'data-testid': 'find-jobs', onclick: () => void controller.findJobs() }, 'Find jobs'),
+      h('button', { type: 'button', class: 'secondary', onclick: () => controller.goTo('resume') }, 'Create a resume for a job'),
       h('button', { type: 'button', class: 'secondary', onclick: () => controller.goTo('cv') }, 'Use another CV'),
     ),
   );
