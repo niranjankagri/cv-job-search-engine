@@ -2,7 +2,7 @@
  * Skill dictionary: the vocabulary used to read skills out of a CV and out of job postings.
  *
  * Each entry has a display name, the field it belongs to, and the other ways people write it. Matching is
- * case-insensitive and on word boundaries (see knowledge/matcher.ts), so "Java" does not match "JavaScript".
+ * case-insensitive and on word boundaries (see knowledge/term-matcher.ts), so "Java" does not match "JavaScript".
  * Terms that are ordinary English words or single letters ("Go", "R", "C", "Excel" as a verb) are only listed in
  * an unambiguous form ("Golang", "R programming", "Microsoft Excel"/"Excel" is kept because CVs use it as a tool).
  *

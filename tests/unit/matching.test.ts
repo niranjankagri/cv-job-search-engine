@@ -31,6 +31,7 @@ describe('place', () => {
     expect(parsePlace('USA, Canada').countries).toEqual(new Set(['US', 'CA']));
     expect(parsePlace('Berlin')).toMatchObject({ city: 'Berlin', countries: new Set(['DE']) });
     expect(parsePlace('EMEA').regions).toEqual(new Set(['europe', 'middle-east', 'africa']));
+    expect(parsePlace('Americas').regions).toEqual(new Set(['north-america', 'latin-america']));
     expect(parsePlace('Worldwide').anywhere).toBe(true);
     expect(parsePlace('Mars Base One').unknown).toBe(true);
   });
