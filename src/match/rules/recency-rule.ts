@@ -1,0 +1,27 @@
+/**
+ * Age of the posting (5 of 100): newer postings get more points, because older ones are often filled already.
+ * 0-3 days 5, up to a week 4, two weeks 3, a month 2, older 1, unknown 2.
+ */
+import type { RuleResult } from '../../model/types';
+import type { RuleContext, ScoringRule } from './rule';
+
+const DAY = 86_400_000;
+
+export function ageInDays(postedAt: string | undefined, now: Date): number | undefined {
+  if (!postedAt) return undefined;
+  const time = Date.parse(postedAt);
+  return Number.isNaN(time) ? undefined : Math.max(0, Math.floor((now.getTime() - time) / DAY));
+}
+
+export class RecencyRule implements ScoringRule {
+  readonly name = 'age';
+  readonly max = 5;
+
+  evaluate({ job, now }: RuleContext): RuleResult {
+    const days = ageInDays(job.postedAt, now);
+    if (days === undefined) return { rule: this.name, points: 2, max: this.max, reasons: [] };
+    const points = days <= 3 ? 5 : days <= 7 ? 4 : days <= 14 ? 3 : days <= 30 ? 2 : 1;
+    const reasons = days > 30 ? [{ kind: 'info' as const, text: `Posted ${days} days ago: may be filled` }] : [];
+    return { rule: this.name, points, max: this.max, reasons };
+  }
+}

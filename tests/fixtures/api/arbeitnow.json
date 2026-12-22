@@ -1,0 +1,42 @@
+{
+  "data": [
+    {
+      "slug": "digital-marketing-manager-berlin-610001",
+      "company_name": "Spreewerk Media GmbH",
+      "title": "Digital Marketing Manager (m/w/d)",
+      "description": "&lt;p&gt;Wir suchen einen Digital Marketing Manager f&amp;uuml;r unser Team in Berlin. Du bist f&amp;uuml;r SEO, SEM und Google Ads verantwortlich und arbeitest mit der Content-Abteilung zusammen. Wir bieten dir ein modernes B&amp;uuml;ro und flexible Arbeitszeiten. Die Stelle ist ab sofort zu besetzen und wir freuen uns auf deine Bewerbung mit deinem Lebenslauf. Du hast Erfahrung mit Google Analytics und HubSpot, bist kommunikativ und arbeitest gerne im Team. Bei uns erwartet dich eine offene Kultur, ein Team mit flachen Hierarchien und Raum f&amp;uuml;r deine Ideen. Sehr gute Deutschkenntnisse sind f&amp;uuml;r die Arbeit mit unseren Kunden wichtig.&lt;/p&gt;",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/spreewerk-media/digital-marketing-manager-berlin-610001",
+      "tags": ["Marketing"],
+      "job_types": ["full time"],
+      "location": "Berlin",
+      "created_at": 1797760000
+    },
+    {
+      "slug": "qa-engineer-munich-610002",
+      "company_name": "Isar Mobility GmbH",
+      "title": "QA Engineer (m/f/d)",
+      "description": "&lt;p&gt;Test automation with Selenium and Java for our booking platform. Agile team, Jira. Fluent German and English required.&lt;/p&gt;",
+      "remote": false,
+      "url": "https://www.arbeitnow.com/jobs/companies/isar-mobility/qa-engineer-munich-610002",
+      "tags": ["Quality Assurance"],
+      "job_types": ["full time"],
+      "location": "Munich",
+      "created_at": 1797670000
+    },
+    {
+      "slug": "marketing-specialist-remote-610003",
+      "company_name": "Havel Apps",
+      "title": "Marketing Specialist (Remote, Germany)",
+      "description": "&lt;p&gt;Remote role for a marketing specialist: social media marketing, copywriting and email marketing. Working language is English.&lt;/p&gt;",
+      "remote": true,
+      "url": "https://www.arbeitnow.com/jobs/companies/havel-apps/marketing-specialist-remote-610003",
+      "tags": ["Marketing"],
+      "job_types": ["full time"],
+      "location": "Germany",
+      "created_at": 1797580000
+    }
+  ],
+  "links": { "first": "https://www.arbeitnow.com/api/job-board-api?page=1", "next": null },
+  "meta": { "current_page": 1, "per_page": 300, "terms": "Fixture shaped like the Arbeitnow API (22 Dec 2026). Companies are made up." }
+}

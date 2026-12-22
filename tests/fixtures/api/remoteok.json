@@ -1,0 +1,51 @@
+[
+  { "last_updated": 1797900000, "legal": "Fixture shaped like https://remoteok.com/api (22 Dec 2026). Companies are made up." },
+  {
+    "slug": "remote-test-automation-engineer-cypress-7300001",
+    "id": "7300001",
+    "epoch": "1797800000",
+    "date": "2026-12-21T07:00:00+00:00",
+    "company": "Lattice Retail",
+    "company_logo": "",
+    "position": "Test Automation Engineer (Cypress)",
+    "tags": ["cypress", "javascript", "qa"],
+    "description": "<p>Cypress and JavaScript end-to-end tests, API testing, Jenkins pipelines.</p>",
+    "location": "US Only",
+    "salary_min": 90000,
+    "salary_max": 120000,
+    "apply_url": "https://remoteok.com/remote-jobs/7300001",
+    "url": "https://remoteok.com/remote-jobs/remote-test-automation-engineer-cypress-7300001"
+  },
+  {
+    "slug": "remote-data-engineer-7300002",
+    "id": "7300002",
+    "epoch": "1797700000",
+    "date": "2026-12-20T03:00:00+00:00",
+    "company": "Quarry Data",
+    "company_logo": "",
+    "position": "Data Engineer",
+    "tags": ["python", "spark", "airflow"],
+    "description": "<p>Build data pipelines with Python, Apache Spark, Airflow and dbt on AWS. SQL every day.</p>",
+    "location": "Worldwide",
+    "salary_min": 0,
+    "salary_max": 0,
+    "apply_url": "https://remoteok.com/remote-jobs/7300002",
+    "url": "https://remoteok.com/remote-jobs/remote-data-engineer-7300002"
+  },
+  {
+    "slug": "remote-sales-development-representative-7300003",
+    "id": "7300003",
+    "epoch": "1797600000",
+    "date": "2026-12-19T01:00:00+00:00",
+    "company": "Pipeline Pro",
+    "company_logo": "",
+    "position": "Sales Development Representative",
+    "tags": ["sales", "saas"],
+    "description": "<p>Lead generation, cold calling and CRM work (Salesforce) for our SaaS sales team.</p>",
+    "location": "LATAM",
+    "salary_min": 0,
+    "salary_max": 0,
+    "apply_url": "https://remoteok.com/remote-jobs/7300003",
+    "url": "https://remoteok.com/remote-jobs/remote-sales-development-representative-7300003"
+  }
+]

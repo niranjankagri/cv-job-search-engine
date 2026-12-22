@@ -1,0 +1,56 @@
+{
+  "apiVersion": "2.4.1",
+  "documentationUrl": "https://jobi.cy/apidocs",
+  "friendlyNotice": "Fixture shaped like https://jobicy.com/api/jobs (22 Dec 2026). Companies are made up.",
+  "jobCount": 3,
+  "hasMore": false,
+  "success": true,
+  "jobs": [
+    {
+      "id": 8200001,
+      "url": "https://jobicy.com/jobs/8200001-qa-engineer",
+      "jobSlug": "8200001-qa-engineer",
+      "jobTitle": "QA Engineer",
+      "companyName": "Kestrel Payments",
+      "jobIndustry": ["Software Development &amp; QA"],
+      "jobType": ["Full-Time"],
+      "jobGeo": "India",
+      "jobLevel": "Senior",
+      "jobExcerpt": "QA engineer for our payments platform.",
+      "jobDescription": "<p>Selenium, Java and TestNG for web tests; Jira and Agile ways of working. SQL for test data. 4+ years of experience.</p>",
+      "pubDate": "2026-12-21T10:00:00+00:00",
+      "salaryMin": 1800000,
+      "salaryMax": 2600000,
+      "salaryCurrency": "INR",
+      "salaryPeriod": "yearly"
+    },
+    {
+      "id": 8200002,
+      "url": "https://jobicy.com/jobs/8200002-performance-marketing-manager",
+      "jobSlug": "8200002-performance-marketing-manager",
+      "jobTitle": "Performance Marketing Manager",
+      "companyName": "Fernway Travel",
+      "jobIndustry": ["Marketing"],
+      "jobType": ["Full-Time"],
+      "jobGeo": "EMEA",
+      "jobLevel": "Any",
+      "jobExcerpt": "Paid search and social.",
+      "jobDescription": "<p>Run Google Ads and Meta Ads campaigns, SEO with the content team, reporting in Google Analytics and Looker Studio. Budgeting and forecasting.</p>",
+      "pubDate": "2026-12-17T10:00:00+00:00"
+    },
+    {
+      "id": 8200003,
+      "url": "https://jobicy.com/jobs/8200003-clinical-nurse-educator",
+      "jobSlug": "8200003-clinical-nurse-educator",
+      "jobTitle": "Clinical Nurse Educator",
+      "companyName": "MedTeach Online",
+      "jobIndustry": ["Healthcare"],
+      "jobType": ["Part-Time"],
+      "jobGeo": "Europe",
+      "jobLevel": "Any",
+      "jobExcerpt": "Teach nurses online.",
+      "jobDescription": "<p>Experienced registered nurse (intensive care preferred) to create e-learning courses on patient care, medication administration and infection control. Fluent English required.</p>",
+      "pubDate": "2026-12-16T10:00:00+00:00"
+    }
+  ]
+}

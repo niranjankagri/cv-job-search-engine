@@ -1,0 +1,35 @@
+Alex Morgan
+Senior QA Automation Engineer
+Pune, India | alex.morgan@example.com | +91 98765 43210 | linkedin.com/in/alex-morgan-example
+
+PROFESSIONAL SUMMARY
+QA engineer with 10 years of experience in test automation for web and API products. Builds Selenium and
+Playwright frameworks in Java and TypeScript, runs them in CI/CD with Jenkins and GitHub Actions.
+
+WORK EXPERIENCE
+Senior QA Automation Engineer, Northwind Software (Pune)
+Mar 2021 - Present
+- Built a Playwright and TypeScript framework for 3 web apps; 900 tests run on every pull request.
+- API testing with REST Assured and Postman; contract tests with Pact.
+- Performance testing with JMeter before each release.
+
+QA Engineer, Bluebird Systems (Pune)
+Jun 2018 - Feb 2021
+- Selenium WebDriver with Java, TestNG and Cucumber (BDD).
+- Introduced Docker for test environments; Jenkins pipelines.
+
+Software Tester, Contoso Retail
+Jul 2016 - May 2018
+- Manual testing, test planning, Jira and TestRail.
+
+EDUCATION
+B.E. Computer Engineering, University of Pune, 2012 - 2016
+
+SKILLS
+Test automation: Selenium, Playwright, Cypress, REST Assured, Postman
+Languages: Java, TypeScript, Python, SQL
+CI/CD: Jenkins, GitHub Actions, Docker
+Other: Agile, Scrum, ISTQB Foundation
+
+LANGUAGES
+English (C1), Hindi (native), Marathi (native), German (A2)

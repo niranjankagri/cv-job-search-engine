@@ -1,0 +1,140 @@
+/**
+ * The page: header, step navigation, status line, the current step, and the footer with the job boards' credits
+ * and "Forget everything". Re-renders the step when the step or its data changes; on the results step only the
+ * list is rebuilt when filters or saved jobs change.
+ */
+import type { Controller } from '../app/controller';
+import type { AppState, Step } from '../app/store';
+import { SOURCE_INFO } from '../jobs/source-factory';
+import { h, mount } from './dom';
+import { cvStep } from './components/cv-step';
+import { profileStep } from './components/profile-step';
+import { renderList, resultsStep } from './components/results-step';
+
+const STEPS: ReadonlyArray<[Step, string]> = [
+  ['cv', 'CV'],
+  ['profile', 'Profile'],
+  ['results', 'Jobs'],
+];
+
+export function startApp(root: HTMLElement, controller: Controller, now: () => Date = () => new Date()): void {
+  const nav = h('nav', { class: 'steps', 'aria-label': 'Steps' });
+  const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite', 'data-testid': 'status' });
+  const main = h('main', { id: 'main' });
+  let list: HTMLElement | undefined;
+
+  const footer = h(
+    'footer',
+    {},
+    h(
+      'p',
+      {},
+      'Jobs from ',
+      SOURCE_INFO.flatMap((info, i) => [
+        h('a', { href: info.homepage, target: '_blank', rel: 'noopener' }, info.name),
+        i < SOURCE_INFO.length - 1 ? ', ' : '',
+      ]),
+      '. Every posting links to its original page; apply there.',
+    ),
+    h(
+      'p',
+      {},
+      'Your CV is read in this browser and never sent anywhere. The profile and saved jobs stay in this browser. ',
+      h(
+        'button',
+        { type: 'button', class: 'link danger', 'data-testid': 'forget', onclick: () => controller.forgetEverything() },
+        'Forget everything',
+      ),
+    ),
+  );
+
+  mount(
+    root,
+    h(
+      'header',
+      {},
+      h('h1', {}, 'CV Job Search'),
+      h('p', { class: 'tagline' }, 'Start with your CV. Get jobs ranked for you, with the reasons.'),
+      nav,
+    ),
+    status,
+    main,
+    footer,
+  );
+
+  const renderNav = (state: AppState) => {
+    mount(
+      nav,
+      h(
+        'ol',
+        {},
+        STEPS.map(([step, label], i) => {
+          const reachable = step === 'cv' || (step === 'profile' && !!state.profile) || (step === 'results' && state.jobs.length > 0);
+          return h(
+            'li',
+            {},
+            h(
+              'button',
+              {
+                type: 'button',
+                'aria-current': state.step === step ? 'step' : undefined,
+                disabled: !reachable,
+                onclick: () => controller.goTo(step),
+              },
+              `${i + 1}. ${label}`,
+            ),
+          );
+        }),
+      ),
+    );
+  };
+
+  const renderStep = (state: AppState) => {
+    // Keep the keyboard focus on the same control across a re-render (chip inputs, checkboxes).
+    const focusedId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
+    list = undefined;
+    if (state.step === 'cv') mount(main, cvStep(controller));
+    else if (state.step === 'profile') mount(main, profileStep(controller));
+    else {
+      const results = resultsStep(controller, now());
+      list = results.list;
+      mount(main, results.element);
+    }
+    if (focusedId) document.getElementById(focusedId)?.focus();
+  };
+
+  const renderStatus = (state: AppState) => {
+    status.textContent = state.status.message;
+    status.className = `status ${state.status.kind}`;
+    root.setAttribute('aria-busy', state.status.kind === 'busy' ? 'true' : 'false');
+  };
+
+  controller.store.subscribe((state, previous) => {
+    if (state.status !== previous.status) renderStatus(state);
+    const stepChanged =
+      state.step !== previous.step ||
+      (state.step === 'profile' && (state.profile !== previous.profile || state.sources !== previous.sources)) ||
+      (state.step === 'results' && (state.outcomes !== previous.outcomes || state.profile !== previous.profile));
+    if (stepChanged) {
+      renderNav(state);
+      renderStep(state);
+      if (state.step !== previous.step) {
+        // Move focus to the new step's heading, so keyboard and screen reader users start there.
+        const heading = main.querySelector('h2');
+        heading?.setAttribute('tabindex', '-1');
+        heading?.focus();
+      }
+    } else if (
+      list &&
+      (state.results !== previous.results || state.filters !== previous.filters || state.saved !== previous.saved)
+    ) {
+      renderList(list, controller, now());
+    }
+    if (state.jobs !== previous.jobs || state.profile !== previous.profile) renderNav(state);
+  });
+
+  const state = controller.store.get();
+  renderNav(state);
+  renderStep(state);
+  renderStatus(state);
+}

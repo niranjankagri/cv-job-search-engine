@@ -1,0 +1,59 @@
+# Publishes the app to GitHub Pages after every push to main, then checks the published page answers and is the
+# new build (its script file name, which has a content hash, must match the one just built).
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      script: ${{ steps.hash.outputs.script }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - id: hash
+        run: echo "script=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+      - name: Published page is the new build
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+          SCRIPT: ${{ needs.build.outputs.script }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$URL" | grep -q "$SCRIPT"; then echo "Live: $URL ($SCRIPT)"; exit 0; fi
+            echo "Not live yet, waiting ($i)"; sleep 15
+          done
+          echo "::error::$URL does not serve $SCRIPT"; exit 1
