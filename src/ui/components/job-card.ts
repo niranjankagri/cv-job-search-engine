@@ -1,6 +1,6 @@
 /**
  * One ranked job: score and verdict, the facts, why it scored that way, which skills match and which are missing,
- * and a link to the original posting (applications always go to the board's own page).
+ * the posting's text on demand, and a link to the original posting (applications always go to the board's own page).
  */
 import { sourceInfo } from '../../jobs/source-factory';
 import type { Reason, ScoredJob } from '../../model/types';
@@ -15,6 +15,9 @@ const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
 
 const ICON: Readonly<Record<Reason['kind'], string>> = { plus: '+', minus: '−', warning: '!', info: '·' };
 
+/** Some postings list fifty countries. */
+const shorten = (text: string): string => (text.length > 70 ? `${text.slice(0, 67).trimEnd()}...` : text);
+
 export interface JobActions {
   readonly onSave: () => void;
   readonly onResume: () => void;
@@ -25,12 +28,26 @@ export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, 
   const source = sourceInfo(job.source);
   const facts = [
     job.company,
-    job.location || (job.remote ? 'Remote' : ''),
+    shorten(job.location) || (job.remote ? 'Remote' : ''),
     job.remote && job.location && !/remote/i.test(job.location) ? 'Remote' : '',
     job.jobType,
     job.salary,
     timeAgo(job.postedAt, now),
   ].filter(Boolean);
+
+  const verdict = result.blocked ? 'Not open to you' : VERDICT[result.verdict];
+  const ring = h('span', { class: 'ring' }, h('span', { class: 'number' }, result.score));
+  // Set through the style object: the page's security policy forbids style attributes.
+  ring.style.setProperty('--score', String(result.score));
+
+  // The text is put in on the first opening: a long list would otherwise carry megabytes of hidden text.
+  const text = h('div', { class: 'description' });
+  const description = h(
+    'details',
+    { ontoggle: () => (text.textContent ||= job.description) },
+    h('summary', {}, 'Job description'),
+    text,
+  );
 
   return h(
     'article',
@@ -38,8 +55,8 @@ export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, 
     h(
       'div',
       { class: 'score', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
-      h('span', { class: 'number' }, result.score),
-      h('span', { class: 'verdict' }, result.blocked ? 'Not open to you' : VERDICT[result.verdict]),
+      ring,
+      h('span', { class: 'verdict' }, verdict),
     ),
     h(
       'div',
@@ -59,6 +76,7 @@ export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, 
             result.missingSkills.slice(0, 6).map((s) => h('span', { class: 'tag lack', title: 'Not in your profile' }, s)),
           )
         : null,
+      job.description ? description : null,
       h(
         'div',
         { class: 'job-actions' },

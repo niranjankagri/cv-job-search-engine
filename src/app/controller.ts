@@ -11,7 +11,7 @@ import { search } from '../jobs/search-service';
 import { createSources, sourceInfo } from '../jobs/source-factory';
 import { Scorer } from '../match/scorer';
 import type { Job, Profile, SourceId } from '../model/types';
-import type { AskedSkill, JobTarget } from '../resume/requirement';
+import { guessTitle, type AskedSkill, type JobTarget } from '../resume/requirement';
 import { textToLines, type Resume, type ResumeSection } from '../resume/resume';
 import { tailorResume } from '../resume/tailor';
 import type { AppStorage } from './storage';
@@ -45,22 +45,29 @@ export function initialState(storage: AppStorage): AppState {
 export class Controller {
   readonly store: Store;
   private readonly scorer: Scorer;
-  private readonly http: HttpClient;
+  private http: HttpClient;
   private readonly now: () => Date;
 
   constructor(private readonly deps: ControllerDeps) {
     this.store = new Store(initialState(deps.storage));
     this.now = deps.now ?? (() => new Date());
     this.scorer = deps.scorer ?? new Scorer(undefined, this.now);
+    this.http = this.freshHttp();
+  }
+
+  private freshHttp(): HttpClient {
     // Each board has its own cache time; responses are matched to their board by host name.
     const ttlByHost = new Map(
       createSources().map((s) => [new URL(s.urls({ terms: ['x'] })[0] ?? 'http://x').host, s.info.cacheMs]),
     );
     const ttl = (url: string) => ttlByHost.get(new URL(url).host) ?? 3_600_000;
-    this.http = cachedClient(deps.http, deps.storage.keyValueStore, ttl);
+    return cachedClient(this.deps.http, this.deps.storage.keyValueStore, ttl);
   }
 
-  /** CV text (pasted, or read from a file) -> profile, then the profile step. */
+  /**
+   * CV text (pasted, or read from a file) -> profile, then the profile step; or straight to the resume when the user
+   * gave a job description first.
+   */
   readCv(text: string): void {
     if (text.trim().length < 30) {
       this.fail('That is too short for a CV: paste the whole text, or choose a file.');
@@ -77,6 +84,13 @@ export class Controller {
       results: [],
       jobs: [],
     });
+    const target = this.store.get().pendingTarget;
+    if (target && (target.text.trim() || target.title.trim())) this.createResume(target);
+  }
+
+  /** The job for the next resume, typed before the CV is there. Kept in memory until the CV is read. */
+  setPendingTarget(target: JobTarget | undefined): void {
+    this.store.update({ pendingTarget: target });
   }
 
   async readCvFile(file: File): Promise<void> {
@@ -117,7 +131,9 @@ export class Controller {
       return;
     }
     this.busy(`Searching ${sources.map((id) => sourceInfo(id).name).join(', ')} ...`);
-    const result = await search(createSources(sources), buildQuery(profile), this.http);
+    const result = await search(createSources(sources), buildQuery(profile), this.http, (answered) =>
+      this.busy(`Searching: ${answered} of ${sources.length} job boards answered ...`),
+    );
     this.store.update({ jobs: result.jobs, outcomes: result.outcomes, step: 'results' });
     this.rescore();
     const failed = result.outcomes.filter((o) => o.error);
@@ -147,6 +163,22 @@ export class Controller {
     this.store.update((state) => ({ filters: { ...state.filters, ...change } }));
   }
 
+  /** Resume from a pasted description on the first page: at once when the CV is known, otherwise once it is read. */
+  requestResume(target: JobTarget): void {
+    if (!target.text.trim()) {
+      this.fail('Paste the job description first.');
+      return;
+    }
+    if (this.store.get().cvText) {
+      this.createResume(target);
+      return;
+    }
+    this.store.update({
+      pendingTarget: target,
+      status: { kind: 'idle', message: 'Now choose your CV: the resume is written as soon as it is read.' },
+    });
+  }
+
   /** Resume for a posting from the results. */
   createResumeForJob(job: Job): void {
     this.createResume({ title: job.title, company: job.company, text: [job.tags.join(', '), job.description].join('\n') });
@@ -157,7 +189,8 @@ export class Controller {
     const { profile, cvText, resume } = this.store.get();
     if (!profile) return;
     if (!cvText) {
-      // After a reload the profile is still here but the CV is not: the resume step explains that.
+      // After a reload the profile is still here but the CV is not: the resume step asks for it, and the job is kept.
+      this.setPendingTarget(target);
       this.goTo('resume');
       return;
     }
@@ -165,8 +198,10 @@ export class Controller {
       this.fail('Paste the job description first.');
       return;
     }
+    const job = target.title.trim() ? target : { ...target, title: guessTitle(target.text) ?? '' };
     this.store.update({
-      resume: { target, ...tailorResume(cvText, profile, target), revision: (resume?.revision ?? 0) + 1 },
+      pendingTarget: undefined,
+      resume: { target: job, ...tailorResume(cvText, profile, job), revision: (resume?.revision ?? 0) + 1 },
       step: 'resume',
       status: { kind: 'idle', message: '' },
     });
@@ -215,6 +250,7 @@ export class Controller {
 
   forgetEverything(): void {
     this.deps.storage.forgetEverything();
+    this.http = this.freshHttp();
     this.store.replace({ ...initialState(this.deps.storage), step: 'cv' });
   }
 

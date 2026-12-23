@@ -42,6 +42,20 @@ test.describe('resume for a job', () => {
     await expect(resume.matchHeading).toBeFocused();
   });
 
+  test('a job description first, then the CV: straight to the resume @mobile', async ({ cv, resume, page, boards, consoleErrors }) => {
+    await cv.requestResume('Senior Nurse, Intensive Care\nPatient care, wound care and Salesforce.');
+    await expect(page.getByTestId('status')).toContainText('Now choose your CV');
+    await expect(cv.fileInput).toBeFocused();
+    await cv.useSample('nurse');
+    await expect(resume.heading).toBeFocused();
+    await expect(resume.root).toContainText('For Senior Nurse, Intensive Care.');
+    await expect(resume.preview).toContainText('Maria Jensen');
+    await expect(resume.missingSkill('Salesforce')).toBeVisible();
+    // Neither the CV nor the description left the page.
+    expect(boards.requests).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('typing keeps the cursor; an emptied section leaves the document', async ({ cv, resume, page }) => {
     await cv.useSample('nurse');
     await resume.open();
@@ -69,6 +83,19 @@ test.describe('resume for a job', () => {
     await page.emulateMedia({ media: 'print' });
     await expect(resume.preview).toBeVisible();
     for (const hidden of [resume.heading, resume.matchHeading, resume.field('Name'), page.getByTestId('forget')]) await expect(hidden).toBeHidden();
+  });
+
+  test('after a reload the job is kept while the CV is chosen again', async ({ cv, profile, results, resume, page }) => {
+    await cv.useSample('nurse');
+    await profile.findJobs();
+    await results.job(0).saveButton.click();
+    await page.reload();
+    await profile.findJobs();
+    await results.job(0).resumeButton.click();
+    await expect(resume.cvNeeded).toContainText('The resume for Clinical Nurse Educator');
+    await resume.cvNeeded.getByRole('button', { name: 'Choose your CV' }).click();
+    await cv.useSample('nurse');
+    await expect(resume.root).toContainText('For Clinical Nurse Educator');
   });
 
   test('after a reload it asks for the CV again', async ({ cv, profile, resume, page }) => {

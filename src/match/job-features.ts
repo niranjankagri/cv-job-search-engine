@@ -6,7 +6,7 @@
 import { isSoftSkill, languageMatcher, skillMatcher } from '../knowledge';
 import { levelOfTitle, type Level } from '../knowledge/titles';
 import type { Job } from '../model/types';
-import { parsePlace, type Place } from './place';
+import { parsePlace, placeOfTitle, type Place } from './place';
 
 export interface LanguageDemand {
   readonly name: string;
@@ -35,6 +35,8 @@ const STOPWORDS: Readonly<Record<string, readonly string[]>> = {
   French: ['et', 'les', 'des', 'avec', 'pour', 'nous', 'vous', 'est', 'une', 'dans', 'sur'],
   Spanish: ['y', 'los', 'las', 'con', 'para', 'nosotros', 'es', 'una', 'del', 'por', 'tu'],
   Dutch: ['en', 'het', 'een', 'met', 'voor', 'wij', 'jij', 'je', 'zijn', 'van', 'bij'],
+  // Words Danish and Norwegian do not share, so those are not taken for Swedish.
+  Swedish: ['och', 'att', 'är', 'för', 'inte', 'ett', 'eller', 'från', 'också', 'du'],
 };
 
 /** Language of a text by stop-word counts; undefined for English or when the text is too short to tell. */
@@ -85,7 +87,9 @@ export function jobFeatures(job: Job): JobFeatures {
   if (cached) return cached;
   const text = [job.title, job.tags.join(', '), job.description].join('\n');
   const skills = skillMatcher().find(text).map((hit) => hit.name);
-  const place = parsePlace(job.location);
+  const stated = parsePlace(job.location);
+  // "Remote" or "Anywhere" says less than a title that names the place.
+  const place = (job.remote && (stated.unknown || stated.anywhere) && placeOfTitle(job.title)) || stated;
   const years = requiredYears(job.description);
   const level = levelOfTitle(job.title);
   const writtenIn = writtenLanguage(job.description);

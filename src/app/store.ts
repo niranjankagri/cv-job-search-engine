@@ -54,6 +54,8 @@ export interface AppState {
   /** The CV as read. In memory only, never stored: after a reload a new resume needs the CV again. */
   readonly cvText?: string;
   readonly resume?: ResumeDraft;
+  /** A job the user wants a resume for, given before the CV: written as soon as the CV is read. In memory only. */
+  readonly pendingTarget?: JobTarget;
 }
 
 type Listener = (state: AppState, previous: AppState) => void;

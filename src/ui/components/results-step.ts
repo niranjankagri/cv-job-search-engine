@@ -7,6 +7,10 @@ import { visibleResults, type AppState } from '../../app/store';
 import { countryByCode } from '../../knowledge/places';
 import { h, mount } from '../dom';
 import { jobCard } from './job-card';
+import { webSearchPanel } from './web-search-panel';
+
+/** Jobs added to the page at a time. */
+const PAGE = 25;
 
 function profileSummary(state: AppState): string {
   const p = state.profile;
@@ -15,7 +19,7 @@ function profileSummary(state: AppState): string {
   return `${p.titles[0] ?? p.headline ?? 'No title'} · ${p.skills.length} skills · ${p.yearsOfExperience} years · ${where}`;
 }
 
-export function renderList(container: HTMLElement, controller: Controller, now: Date): void {
+export function renderList(container: HTMLElement, controller: Controller, now: Date, limit = PAGE): void {
   const state = controller.store.get();
   const visible = visibleResults(state);
   const hidden = state.results.filter((r) => !r.excluded).length - visible.length;
@@ -48,7 +52,7 @@ export function renderList(container: HTMLElement, controller: Controller, now: 
                   'p',
                   {},
                   'Try a lower minimum score, or show the jobs that are not open to you. The free boards are strongest ',
-                  'for remote, tech, marketing, sales and support roles; for other fields there may be few postings.',
+                  'for remote, tech, marketing, sales and support roles; for other fields, try the big job sites above.',
                 ),
               ],
         )
@@ -60,12 +64,29 @@ export function renderList(container: HTMLElement, controller: Controller, now: 
     container,
     summary,
     ...(empty ? [empty] : []),
-    ...visible.slice(0, 100).map((r) => 
+    ...visible.slice(0, limit).map((r) =>
       jobCard(r, r.job.id in state.saved, now, {
         onSave: () => controller.toggleSaved(r.job),
         onResume: () => controller.createResumeForJob(r.job),
       }),
     ),
+    ...(visible.length > limit
+      ? [
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'secondary show-more',
+              onclick: () => {
+                renderList(container, controller, now, limit + PAGE);
+                // The button is gone or moved down: continue at the first new job.
+                container.querySelectorAll<HTMLElement>('.job h3 a')[limit]?.focus();
+              },
+            },
+            `Show more (${visible.length - limit} left)`,
+          ),
+        ]
+      : []),
   );
 }
 
@@ -92,6 +113,12 @@ export function resultsStep(controller: Controller, now: Date): { element: HTMLE
       h('button', { type: 'button', class: 'link', onclick: () => void controller.findJobs() }, 'Search again'),
     ),
     ...notices,
+    h(
+      'ul',
+      { class: 'board-counts', 'aria-label': 'Jobs found per board', 'data-testid': 'board-counts' },
+      state.outcomes.filter((o) => !o.error).map((o) => h('li', {}, `${o.name} `, h('strong', {}, o.count))),
+    ),
+    webSearchPanel(controller),
     h(
       'div',
       { class: 'toolbar', role: 'group', 'aria-label': 'Filters' },

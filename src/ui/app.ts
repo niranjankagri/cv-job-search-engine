@@ -56,8 +56,17 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
     h(
       'header',
       {},
-      h('h1', {}, 'CV Job Search'),
-      h('p', { class: 'tagline' }, 'Start with your CV. Get jobs ranked for you, with the reasons.'),
+      h(
+        'div',
+        { class: 'brand' },
+        h('span', { class: 'logo', 'aria-hidden': 'true' }, 'CV'),
+        h(
+          'div',
+          {},
+          h('h1', {}, 'CV Job Search'),
+          h('p', { class: 'tagline' }, 'Jobs ranked for your CV, with the reasons. A resume for each one.'),
+        ),
+      ),
       nav,
     ),
     status,
@@ -84,7 +93,8 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
                 disabled: !reachable,
                 onclick: () => controller.goTo(step),
               },
-              `${i + 1}. ${label}`,
+              h('span', { class: 'step-number' }, `${i + 1}.`),
+              ` ${label}`,
             ),
           );
         }),

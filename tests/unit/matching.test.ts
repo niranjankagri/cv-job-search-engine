@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { skillField } from '../../src/knowledge';
 import { jobFeatures, languageDemands, requiredYears, writtenLanguage } from '../../src/match/job-features';
-import { describePlace, parsePlace, placeIncludes } from '../../src/match/place';
+import { describePlace, parsePlace, placeIncludes, placeOfTitle } from '../../src/match/place';
 import { ExcludeRule } from '../../src/match/rules/exclude-rule';
 import { LanguageRule } from '../../src/match/rules/language-rule';
 import { LocationRule } from '../../src/match/rules/location-rule';
@@ -34,6 +34,9 @@ describe('place', () => {
     expect(parsePlace('Americas').regions).toEqual(new Set(['north-america', 'latin-america']));
     expect(parsePlace('Worldwide').anywhere).toBe(true);
     expect(parsePlace('Mars Base One').unknown).toBe(true);
+    for (const us of ['Centennial, CO', 'Field - New Jersey']) expect(parsePlace(us).countries).toEqual(new Set(['US']));
+    expect(parsePlace('Vancouver, Canada').countries).toEqual(new Set(['CA']));
+    expect(parsePlace('Pune, IN').countries).toEqual(new Set(['IN']));
   });
 
   it('includes a country directly, by region, or when open to all', () => {
@@ -68,6 +71,8 @@ describe('posting features', () => {
     expect(writtenLanguage(GERMAN_POSTING)).toBe('German');
     expect(writtenLanguage('We are looking for a tester. '.repeat(10))).toBeUndefined();
     expect(writtenLanguage('Kurz.')).toBeUndefined();
+    expect(writtenLanguage('Vi söker en kock och du är van att laga mat för många. '.repeat(5))).toBe('Swedish');
+    expect(writtenLanguage('Vi søger en kok, og du er vant til at lave mad for mange. '.repeat(5))).not.toBe('Swedish');
   });
 
   it('separates hard and soft skills', () => {
@@ -302,5 +307,24 @@ describe('scorer', () => {
       'weak',
     ]);
     expect(listOf(['a', 'b', 'c'], 2)).toBe('a, b and 1 more');
+  });
+});
+
+describe('a place named in the title', () => {
+  it.each([
+    ['Senior QA Engineer - US Remote', 'United States'],
+    ['Content Specialist - Europe', 'Europe'],
+    ['Nurse Practitioner - New Jersey (HYBRID)', 'United States'],
+    ['Registered Nurse (US)', 'United States'],
+  ])('%s -> %s', (title, place) => expect(describePlace(placeOfTitle(title)!)).toBe(place));
+
+  it.each(['Marketing Advisor - UK Market', 'Global Payroll Lead', 'QA Engineer (m/f/d)', 'Nurse - Remote'])('%s names no limit', (title) =>
+    expect(placeOfTitle(title)).toBeUndefined());
+
+  it('closes a remote job filed under "Anywhere", and leaves a stated location alone', () => {
+    const profile = aProfile().livingIn('IN').build();
+    const blocked = (job: Job) => new Scorer(undefined, () => TODAY).scoreAll([job], profile)[0]?.blocked;
+    expect(blocked(aJob().titled('QA Engineer - US Remote').remoteFor('Anywhere in the World').build())).toBe(true);
+    expect(blocked(aJob().titled('QA Engineer - US Remote').remoteFor('India').build())).toBe(false);
   });
 });

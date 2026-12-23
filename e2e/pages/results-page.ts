@@ -11,6 +11,7 @@ export class JobCard {
   readonly saveButton: Locator;
   readonly viewLink: Locator;
   readonly resumeButton: Locator;
+  readonly description: Locator;
 
   constructor(readonly root: Locator) {
     this.score = root.locator('.score .number');
@@ -21,6 +22,7 @@ export class JobCard {
     this.missingSkills = root.locator('.tag.lack');
     this.saveButton = root.getByRole('button', { name: /^Save/ });
     this.resumeButton = root.getByRole('button', { name: /^Create resume for / });
+    this.description = root.locator('details');
     this.viewLink = root.getByRole('link', { name: /^View on / });
   }
 
@@ -36,6 +38,9 @@ export class ResultsPage {
   readonly jobs: Locator;
   readonly sourceErrors: Locator;
   readonly empty: Locator;
+  readonly boardCounts: Locator;
+  readonly webSearch: Locator;
+  readonly showMore: Locator;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('results-step');
@@ -43,6 +48,9 @@ export class ResultsPage {
     this.jobs = page.getByTestId('job');
     this.sourceErrors = page.getByTestId('source-error');
     this.empty = page.getByTestId('empty');
+    this.boardCounts = page.getByTestId('board-counts').getByRole('listitem');
+    this.webSearch = page.getByTestId('web-search');
+    this.showMore = this.root.getByRole('button', { name: /^Show more/ });
   }
 
   job(index: number): JobCard {

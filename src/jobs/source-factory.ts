@@ -3,8 +3,10 @@
  * class. Adding a board = one adapter file + one line here.
  */
 import type { SourceId } from '../model/types';
-import { ArbeitnowSource } from './sources/arbeitnow';
+import { ARBEITNOW_UK, ArbeitnowSource } from './sources/arbeitnow';
 import { JobicySource } from './sources/jobicy';
+import { PlatsbankenSource } from './sources/platsbanken';
+import { RemoteJobsSource } from './sources/remotejobs';
 import { RemoteOkSource } from './sources/remoteok';
 import { RemotiveSource } from './sources/remotive';
 import type { JobSource, SourceInfo } from './sources/source';
@@ -13,7 +15,10 @@ const CONSTRUCTORS: Readonly<Record<SourceId, () => JobSource>> = {
   remotive: () => new RemotiveSource(),
   jobicy: () => new JobicySource(),
   remoteok: () => new RemoteOkSource(),
+  remotejobs: () => new RemoteJobsSource(),
   arbeitnow: () => new ArbeitnowSource(),
+  'arbeitnow-uk': () => new ArbeitnowSource(ARBEITNOW_UK),
+  platsbanken: () => new PlatsbankenSource(),
 };
 
 export const SOURCE_IDS = Object.keys(CONSTRUCTORS) as SourceId[];

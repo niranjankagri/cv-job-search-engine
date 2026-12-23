@@ -46,7 +46,7 @@ export interface Profile {
   readonly excludeWords: readonly string[];
 }
 
-export type SourceId = 'remotive' | 'remoteok' | 'jobicy' | 'arbeitnow';
+export type SourceId = 'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';
 
 /** One posting, the same shape whichever job board it came from. */
 export interface Job {

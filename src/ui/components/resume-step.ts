@@ -12,7 +12,7 @@ import { h, mount } from '../dom';
 import { downloadFile, printAs } from '../download';
 
 function targetForm(controller: Controller, draft: ResumeDraft | undefined): HTMLElement {
-  const title = h('input', { id: 'target-title', type: 'text', value: draft?.target.title ?? '', placeholder: 'e.g. QA Engineer' });
+  const title = h('input', { id: 'target-title', type: 'text', value: draft?.target.title ?? '', placeholder: 'Empty: read from the description' });
   const text = h('textarea', { id: 'target-text', rows: 8, placeholder: 'Paste the job description or its requirements here' });
   text.value = draft?.target.text ?? '';
   const form = h(
@@ -160,7 +160,7 @@ function downloads(controller: Controller): HTMLElement {
 }
 
 export function resumeStep(controller: Controller): { element: HTMLElement; view: HTMLElement } {
-  const { resume: draft, cvText } = controller.store.get();
+  const { resume: draft, cvText, pendingTarget } = controller.store.get();
   const view = h('div', { 'data-testid': 'resume-view' });
   const frame = (...children: (Node | null)[]) =>
     h(
@@ -175,6 +175,7 @@ export function resumeStep(controller: Controller): { element: HTMLElement; view
       'div',
       { class: 'empty', 'data-testid': 'cv-needed' },
       h('p', {}, 'Choose your CV again to write a resume. Its text is not kept when the page is closed or reloaded.'),
+      pendingTarget ? h('p', {}, `The resume for ${pendingTarget.title || 'your job description'} is written as soon as the CV is read.`) : null,
       h('button', { type: 'button', class: 'primary', onclick: () => controller.goTo('cv') }, 'Choose your CV'),
     );
     return { element: frame(notice), view };

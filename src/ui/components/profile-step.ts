@@ -114,7 +114,7 @@ export function profileStep(controller: Controller): HTMLElement {
     chipList<ProfileSkill>({
       id: 'skills',
       label: `Skills (${profile.skills.length}, ${coreCount} core)`,
-      hint: 'Core skills (dark) count more. Click a skill to switch it between core and other.',
+      hint: 'Core skills (filled) count more. Click a skill to switch it between core and other.',
       items: profile.skills,
       text: (s) => s.name,
       chipClass: (s) => (s.core ? 'core' : undefined),

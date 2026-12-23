@@ -148,6 +148,13 @@ export const REGION_WORDS: ReadonlyArray<[RegExp, Region[] | 'anywhere']> = [
   [/\b(africa)\b/i, ['africa']],
 ];
 
+/**
+ * US states in a location ("Centennial, CO", "Field - New Jersey"). Left out because they mean something else more
+ * often: Georgia (the country), and the codes IN and DE (India, Germany).
+ */
+export const US_STATE =
+  /\b(Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)\b|, ?(AL|AK|AZ|AR|CA|CO|CT|FL|GA|HI|ID|IL|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/;
+
 const byCode = new Map(COUNTRIES.map((country) => [country.code, country]));
 
 export function countryByCode(code: string): Country | undefined {
