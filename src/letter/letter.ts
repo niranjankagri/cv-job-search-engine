@@ -114,7 +114,9 @@ export function writeLetter(request: LetterRequest): Letter {
   const job = latest(details.employment);
   const experience = profile.relevantYears ?? profile.yearsOfExperience;
   const position = target.title.trim() ? `the ${target.title.trim()} position` : 'a position in my field';
-  const at = target.company.trim() ? ` at ${target.company.trim()}` : '';
+  // It ends a sentence, so "Acme Inc." must not bring a second full stop.
+  const company = target.company.trim().replace(/\.$/, '');
+  const at = company ? ` at ${company}` : '';
 
   const opening =
     style === 'concise'

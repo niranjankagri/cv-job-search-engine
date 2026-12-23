@@ -13,7 +13,7 @@ import { assistantBox } from '../components/assistant-box';
 import { documentPanel } from '../components/document-panel';
 import { areaField, button, checkbox, selectField, textField } from '../components/forms';
 import { paper } from '../components/paper';
-import { h, mount } from '../dom';
+import { h, jobName, mount } from '../dom';
 import { exportButtons } from '../export';
 import { changed, type ViewFactory } from '../view';
 
@@ -189,7 +189,7 @@ export const letterView: ViewFactory = ({ controller }) => {
         'p',
         { class: 'lead no-print' },
         letter?.target.title
-          ? `For ${[letter.target.title, letter.target.company].filter(Boolean).join(' at ')}. Every statement comes from your CV or from you.`
+          ? `For ${jobName(letter.target.title, letter.target.company)}. Every statement comes from your CV or from you.`
           : 'For one job or in general. Every statement comes from your CV or from you.',
       ),
       content(),

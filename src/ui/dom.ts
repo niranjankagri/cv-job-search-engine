@@ -52,6 +52,10 @@ export function timeAgo(iso: string | undefined, now: Date): string {
   return `${Math.floor(days / 30)} months ago`;
 }
 
+/** "Tester at Acme Inc." as the start of a sentence: exactly one full stop. */
+export const jobName = (title: string, company: string): string =>
+  [title, company].filter(Boolean).join(' at ').replace(/\.$/, '');
+
 /** "22 Dec 2026", or "22 Dec 2026, 14:05" for a time. */
 export function dateText(iso: string): string {
   const time = iso.includes('T');

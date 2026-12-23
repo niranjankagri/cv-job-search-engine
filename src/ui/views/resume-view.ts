@@ -17,7 +17,7 @@ import { promptDialog } from '../components/dialog';
 import { documentPanel } from '../components/document-panel';
 import { button, selectField } from '../components/forms';
 import { paper } from '../components/paper';
-import { h, mount } from '../dom';
+import { h, jobName, mount } from '../dom';
 import { exportButtons } from '../export';
 import { changed, type ViewFactory } from '../view';
 
@@ -336,7 +336,7 @@ export const resumeView: ViewFactory = ({ controller, now }) => {
     { class: 'lead no-print' },
     draft
       ? draft.target.title || draft.target.text
-        ? `For ${[draft.target.title || 'this job', draft.target.company].filter(Boolean).join(' at ')}. Written from your CV; check it before you send it.`
+        ? `For ${jobName(draft.target.title || 'this job', draft.target.company)}. Written from your CV; check it before you send it.`
         : 'Your master resume: everything in your CV, for no job in particular.'
       : 'Your CV, rearranged for one job: matching skills first, the closest work on top. It only uses what your CV says. Paste a job description, or press "Create resume" on a job.',
   );

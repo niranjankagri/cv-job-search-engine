@@ -55,6 +55,18 @@ describe('cover letter', () => {
     expect(european).toContain('Hindi (native)');
   });
 
+  it('a company name with a full stop does not end the sentence twice', () => {
+    const { text } = writeLetter({
+      cvText,
+      profile,
+      target: { ...target, company: 'Acme Inc.' },
+      options: DEFAULT_LETTER_OPTIONS,
+      today: TODAY,
+    });
+    expect(text).toContain('position at Acme Inc.\n');
+    expect(text).not.toContain('..');
+  });
+
   it('manager and motivation are the user\u2019s; the hints ask for them while they are missing', () => {
     expect(letter().hints[0]).toContain('why you want this job');
     const { text, hints } = letter({ hiringManager: 'Dr Lee', motivation: ' I use your product every day' });
