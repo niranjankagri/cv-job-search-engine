@@ -5,160 +5,189 @@
 
 **Live: https://niranjankagri.github.io/cv-job-search-engine/**
 
-A job search for anyone, in any field, that starts from a CV. Drop in a CV (PDF, Word or text); the app reads a
-profile from it (roles, skills, years, level, languages, where you live), searches seven public job boards with that
-profile, and ranks every posting for you, **with the reasons for each score**. Edit the profile and the ranking
-changes at once. Then press "Create resume" on a job, or paste any job description (on the first page too), and it writes **a resume for
-that job** out of your own CV, as Word, PDF or text.
+A job search workspace for anyone, in any field, that starts from a CV. It reads the CV (PDF, Word or text), searches
+eight public job boards and the career pages you choose, and ranks every posting **with the reasons for its score**.
+From there it writes a resume and a cover letter for a job, keeps track of applications and prepares interviews.
 
-It runs entirely in the browser: **the CV is never uploaded**. The only requests leave for the job boards, and they
-carry search words (a role like "QA Engineer"), never the CV. Links to LinkedIn, Indeed and others open only when you
-click them, with your role and place filled in. The profile and saved jobs stay in the browser's
-storage until you press "Forget everything"; the CV's text and the resumes are not stored at all.
+It runs entirely in the browser: no account, no server, no key. **The CV is never uploaded.**
 
-| 1. CV | 2. Profile read from it | 3. Ranked jobs, with reasons |
-|---|---|---|
-| ![Choose a CV](docs/images/cv.png) | ![Profile](docs/images/profile.png) | ![Results](docs/images/results.png) |
+![Ranked jobs with reasons](docs/images/jobs.png)
 
-**4. A resume for one of those jobs**
+## What it does
 
-![Resume](docs/images/resume.png)
+| Page | What you do there |
+|---|---|
+| **Start** | Two ways in: find jobs using a CV, or create a resume using a job description |
+| **Dashboard** | Counts and charts from your own searches and applications: scores, countries, boards, skills asked for, skills to learn, how far applications got |
+| **My Profile** | Correct what was read, with a note on how sure the reader is; set remote, on-site, hybrid, relocation, visa, permits, salary, time zones, contract; keep several named profiles; choose boards and companies |
+| **Discover Jobs** | Results appear while slow boards are still answering; filters with chips, saved searches, five sort orders, compact or detailed cards |
+| **Saved Jobs** | Kept with their whole text, so they stay readable after the posting is closed |
+| **Application Tracker** | Twelve statuses with history, table and board, interviews and follow-ups with reminders, notes, own entries, a warning before applying twice to one company, CSV and Excel export |
+| **Resume Builder** | A resume for one job or a master resume; edit, move, hide, rename and add sections; five looks; undo and redo; versions; comparison with the CV; an estimate for applicant tracking systems; PDF, Word, text and print |
+| **Cover Letter** | Five styles, from facts of the CV and your own reason for applying; versions; PDF and Word |
+| **Interview Preparation** | Questions from the posting and your own jobs, the STAR structure, questions to ask, checklist, notes per job |
+| **Settings** | Light or dark, weights of the score, what is remembered, backup and restore, delete everything |
 
-The screenshots are a real search (23 Dec 2026) with the fictional sample CV "Marketing Manager, Berlin".
+| Dashboard | Application Tracker |
+|---|---|
+| ![Dashboard](docs/images/dashboard.png) | ![Tracker](docs/images/tracker.png) |
+| **Resume Builder** | **Cover Letter** |
+| ![Resume](docs/images/resume.png) | ![Letter](docs/images/letter.png) |
+| **My Profile** | **Interview Preparation** |
+| ![Profile](docs/images/profile.png) | ![Interview](docs/images/interview.png) |
 
-## Why it is generic
-
-Nothing in it is about one job or one country:
-
-- **About 350 skills across 21 fields** (software, testing, data, design, marketing, sales, finance, HR, healthcare,
-  hospitality, logistics, trades, teaching, legal, …), with their aliases and other languages' words for them.
-  Skills a CV lists that the dictionary does not know are kept as typed, and matched as plain words.
-- **CV in any common layout**: sections found by their headings (also German, French, Spanish, Dutch, …), dates in
-  many forms (`03/2019 – present`, `März 2019 – heute`, `2019 - 2022`, `since 2021`) for the years of experience.
-- **Places worldwide**: countries, big cities and regions ("EMEA", "LATAM", "APAC", "EU"), so "Remote, US only" is
-  understood as closed to someone in India, and "Remote, Europe" as open to someone in Denmark. A place in the title
-  ("QA Engineer - US Remote") counts when the board files the job under "Anywhere".
-- **Languages with levels**: a posting written in German, or asking for fluent German, is marked for someone
-  with German B1, and not for someone with C1.
+The pictures show a real search (23 Dec 2026) with the fictional sample CV "Marketing manager (Germany)"; the
+applications in them were made for the picture. [Start page](docs/images/start.png), [on a phone, dark](docs/images/phone.png).
 
 ## How a job is scored
 
-Every score is the sum of independent rules (`src/match/rules`, one class each): points out of 95, scaled to 100.
+Two questions are kept apart: **does the work fit?** (the score) and **can you take it?** (the label "Open to you",
+"Check if open to you" or "Not open to you").
 
-| Rule | Points | What it compares |
+The score is a weighted average of independent rules (`src/match/rules`, one class each). You can change the weights in
+the settings.
+
+| Rule | Usual weight | What it compares |
 |---|---:|---|
-| Skills | 45 | skills the posting names against your skills: share you have, and how many; core skills count more |
-| Role | 25 | the posting's title against your roles (synonyms folded: developer = engineer, tester = QA) |
-| Level | 10 | the title's level (intern … executive) and the years it asks for, against yours |
-| Place | 10 | remote and for whom, or on-site where, against where you live and want to work; **can rule a job out** |
-| Age | 5 | newer postings first |
-| Languages | −20 to 0 | written in, or asking for, a language you lack |
-| Excluded words | — | hides jobs that mention a word you never want (e.g. "unpaid", "night shift") |
+| Skills | 45 | the skills the posting names against yours. **Required ones count most, optional ones little**, words that are only mentioned hardly at all; synonyms and close relatives are known |
+| Role | 25 | the posting's title against your roles (developer = engineer, tester = QA). A shared word is not enough: "AI Automation Engineer" is not a test automation job |
+| Experience and level | 10 | the title's level and the years asked for, against your years in that role |
+| Location | 10 | remote and for whom, hybrid or on-site and where, against what you want |
+| Freshness | 5 | newer postings first; an old one cannot be a strong match |
+| Industry and leadership | 5 | only when both the posting and the CV say something |
+| Salary | 5 | against your lowest salary, in the same currency |
 
-Two guards keep the ranking honest: a job that matches **neither your skills nor your roles** is capped at 15 (a
-nurse should not see "Senior Software Engineer, remote worldwide" in the middle of the list), and a job that needs a
-language you lack is capped at 59, so a "Strong match" (70+) always means "apply now". Each card shows the reasons:
-`+` what fits, `−` what does not, `!` what you should know before applying.
+- **Silence is not judged.** What a posting does not mention is "not rated" and leaves the average.
+- **Limits**: a job that shares neither skills nor role with you gets 15 at most, one in a language you lack 59.
+- **Eligibility** looks at place, work permit, visa, relocation, language, time zone, contract and closing date. Visa and
+  relocation are *available*, *not available*, *conflicting* or *not mentioned*, with the sentence of the posting. Not
+  mentioned is never shown as a yes.
+- "Why this score" on each card shows every part, the coverage of required and optional skills, and the posting's words.
 
-## A resume for the job
-
-There are two ways in: "Create resume" on a job in the results, or a pasted job description. The first page has a box
-for it: paste the description, choose the CV, and the resume is there, with the job's title read from the text.
-
-Step 4 rebuilds the CV around one job (`src/resume`). One rule stands above the others: **it never claims anything
-the CV does not say**.
-
-| Part | What is tailored |
-|---|---|
-| Headline | one of your own titles when the job's title names it; otherwise unchanged |
-| Summary | yours, plus one sentence with your matching skills it did not mention (English CVs only) |
-| Skills | those the job asks for first, in the job's order, in the words your CV uses |
-| Experience, projects | the bullets closest to the job move to the top of their own entry; jobs, dates and wording stay |
-| Everything else | as in the CV, under its own headings |
-
-The page lists what was changed, and compares the job with the resume: skills **shown in your experience**, skills
-**only listed**, and skills **not in your CV**. A missing skill is added only when you press it to confirm you have it.
-A test checks for each sample CV that no experience line is lost and that every word of the resume comes from the CV
-or from the app's few fixed words.
-
-Everything can be edited, with a live preview. The Word file is one column with real headings and lists, which
-applicant tracking systems read well; it is written in the browser by a small ZIP and WordprocessingML writer, no library.
+The weights are in `src/match/scorer.ts` (`DEFAULT_WEIGHTS`), the other limits next to the rule they belong to.
 
 ## Job boards
 
-| Board | What it has | Notes |
-|---|---|---|
-| [Remotive](https://remotive.com) | remote jobs, many fields | small daily list |
-| [Jobicy](https://jobicy.com) | remote jobs with region and salary | searched with your roles and skills |
-| [Remote OK](https://remoteok.com) | latest remote jobs | mostly tech |
-| [RemoteJobs.org](https://remotejobs.org) | remote jobs worldwide, many fields | searched with your roles |
-| [Arbeitnow](https://www.arbeitnow.com) | Europe, mostly Germany, on-site and remote | many non-IT jobs |
-| [Arbeitnow UK](https://www.arbeitnow.co.uk) | United Kingdom, on-site and remote | many non-IT jobs |
-| [Platsbanken](https://arbetsformedlingen.se/platsbanken/) | Sweden's public employment service, every field | many ads in Swedish, marked as such |
+Searched directly, because they have a free interface that a web page may call:
 
-These are the boards with a free, keyless API that a browser page may call (CORS). Each is an adapter
-(`src/jobs/sources`) made by a factory, so another board is one class. Every card links to the original posting,
-as the boards ask; you apply there. Answers are cached in the browser (1–6 h by board) to be kind to them.
+| Board | What it has |
+|---|---|
+| [Remotive](https://remotive.com) | remote jobs, many fields |
+| [Jobicy](https://jobicy.com) | remote jobs with region and salary |
+| [Remote OK](https://remoteok.com) | latest remote jobs, mostly tech |
+| [RemoteJobs.org](https://remotejobs.org) | remote jobs, also healthcare, finance and teaching |
+| [We Work Remotely](https://weworkremotely.com) | remote jobs worldwide, the newest 100 |
+| [Arbeitnow](https://www.arbeitnow.com) | Europe, mostly Germany, on-site and remote |
+| [Arbeitnow UK](https://www.arbeitnow.co.uk) | United Kingdom, on-site and remote |
+| [Platsbanken](https://arbetsformedlingen.se/platsbanken/) | Sweden's public employment service, every field |
 
-**The big job sites** (LinkedIn, Indeed, Google Jobs, company career pages, and a national site such as Naukri or
-Jobindex) have no API a page may call, so the results page has links that open them with your role and place filled in
-(`src/jobs/web-search.ts`). Found a job there? Paste its description to get a resume for it.
+**Company career pages** on Greenhouse, Ashby, Lever and Recruitee can be searched too. My Profile suggests 24 companies
+and takes the address of any other page on these systems. None is searched before you choose it.
+
+**Other sites** (LinkedIn, Indeed, Google Jobs, Himalayas, Wellfound, a national site such as Naukri or Jobindex, and
+more) do not allow such calls. Below the results there are links that open them with your role and place filled in.
+
+Boards are asked in parallel. A slow or broken board never holds up the others: it is named, and "Try again" asks only
+that one. Answers are kept for one to six hours, "too many requests" is respected, and each card links to the original.
+
+## Resumes and letters
+
+**They never claim anything the CV does not say.** Tailoring puts the matching skills first, moves the closest bullets
+to the top of their own job and may add one sentence with skills the CV proves. A missing skill is added only when you
+press it to confirm that you have it. Edits are kept as a version before anything is written anew.
+
+The check for applicant tracking systems is an **estimate** from what such systems are known to look at. Each one works
+differently, so it promises nothing.
+
+## Privacy
+
+| What | Where it goes |
+|---|---|
+| CV, resumes, letters | read and written in this browser, never uploaded. In memory only, unless you allow keeping them |
+| Role names, sometimes a skill or country | to the job boards you chose, when you search. As every website, they also see your internet address |
+| Logos | loaded from the boards' servers; can be switched off |
+| Profile, saved jobs, applications, notes | in this browser (`localStorage`), unless you switch that off |
+| Boards' answers, kept documents | in this browser (`IndexedDB`); answers older than a week are removed on the next visit |
+
+- Browser storage is **not encrypted**: people using the same browser account can see it, and clearing the browsing data
+  removes it. Use the backup in the settings. The backup file holds everything, so keep it private.
+- Data of version 1 is taken over on the first visit. Stored data has a version, and damaged entries do not cost the others.
+- A strict Content Security Policy allows scripts only from this site and requests only to the job boards. Postings and
+  backups are shown as text, never as HTML; links are checked; exported cells cannot start a formula.
+- **Language model (optional, off)**: only the one built into some browsers is used. It runs on the computer itself. Its
+  text is refused when it contains skills or numbers that yours does not. Everything works without it.
 
 ## Design
 
 ```
 src/
-  knowledge/   skills, titles and levels, places, languages + a fast term matcher (one regex per dictionary)
-  cv/          file readers (PDF via pdf.js, .docx via its own small ZIP reader, text), sections, dates, profile parser
-  jobs/        board adapters (strategy) made by a source factory, HTTP with timeout, cache, query builder, search
-  match/       posting features, scoring rules (strategy, one class per rule), scorer
-  resume/      CV lines to typed lines, tailoring, what the job asks for, Word writer
-  app/         controller (all user actions; services injected), store (observer), browser storage
-  ui/          components built with a tiny DOM builder (text only, never innerHTML), app shell; light and dark theme
+  knowledge/   skills, titles, places, languages, industries + a fast term matcher
+  cv/          file readers, sections, dates, profile and CV details
+  jobs/        board and company adapters made by a factory, HTTP with timeout and retry, cache, search service, links
+  match/       what a posting asks for, eligibility, scoring rules (one class per rule), scorer
+  resume/      tailoring, templates, comparison, ATS estimate, Word and PDF writers
+  letter/  interview/  tracker/  insights/  ai/    one topic each
+  storage/     versioned key-value storage, migrations, IndexedDB tables
+  app/         state (observer), one class of actions per topic, filters, documents, backup
+  ui/          a view per page, shared components, a tiny DOM builder; styles/ by topic
 ```
 
-- **Strategy**: each scoring rule and each file reader is interchangeable; the scorer takes any list of rules.
-- **Factory**: `createSource('jobicy')` builds a board adapter from its id.
-- **Observer**: the store tells the UI when the state changes; the UI re-renders and keeps the focus.
-- **Dependency injection**: the controller gets HTTP, storage, clock and sample loader, so tests run it with fakes.
-- **Security**: strict Content Security Policy (scripts only from the site, requests only to the job boards), no
-  `innerHTML` anywhere (posting text is shown as text), `credentials: 'omit'`, `no-referrer`.
-
-## Tests
-
-| Suite | Count | What |
-|---|---:|---|
-| Unit (Vitest) | 176 | knowledge, CV parsing of three sample CVs, dates, readers (real PDF/.docx fixtures), board adapters on recorded answers, every rule, scorer, resume tailoring and Word file, controller flow, storage |
-| End-to-end (Playwright) | 33 | CV → profile → jobs in a real browser (desktop + mobile), PDF and Word upload, editing re-ranks, filters, saved jobs after reload, a resume from a job or a pasted description, its Word/text download and print view, links to the big job sites, a board down, "Forget everything", axe accessibility in light and dark, keyboard only |
-| Live contract | 14 | each real board answers, allows browser calls (CORS) and still parses into jobs; weekly in CI |
-
-Test data comes from builders (`aProfile().withSkills('Java').livingIn('IN').build()`, `aJob().remoteFor('US Only')`)
-and page objects (`e2e/pages`). The end-to-end tests answer the job boards from `tests/fixtures/api` and fix the
-clock at 22 Dec 2026, so they need no internet and give the same scores every run. Unit coverage: 98% of lines,
-89% of branches (CI fails below 85% lines / 75% branches).
+- **Strategy**: scoring rules, filters and file readers are lists of interchangeable parts.
+- **Adapter and factory**: a board is one class; the rest of the app sees only its jobs.
+- **Observer**: views update what changed. Job cards are reused, so opened texts, focus and scroll position stay.
+- **Dependency injection**: network, storage, database, clock and language model are passed in, so tests use fakes.
+- No framework; two libraries, both loaded only when needed: `pdfjs-dist` reads PDFs, `pdf-lib` writes them.
 
 ## Run it
 
 ```bash
 npm ci
 npm run dev            # http://localhost:5173
-npm test               # unit tests          npm run test:coverage   with coverage
+npm run build          # type check + production build in dist/
+npm run preview        # serves dist/ on http://localhost:5180
+
+npm run check          # formatting, lint, types and unit tests with coverage, in parallel
 npm run test:e2e       # builds, serves on :5180, runs Playwright
-npm run test:live      # against the real boards
-npm run lint && npm run typecheck
+npm run test:live      # against the real boards; weekly in CI, not on pull requests
 ```
 
-Node 22.13+ (CI uses 24). `npm run fixtures` regenerates the PDF and Word test CVs; `node scripts/screenshots.mjs`
-retakes the screenshots against the real boards (with `npm run preview` running).
+Node 22.13+ (CI uses 24). For the browser tests run `npx playwright install chromium firefox webkit` once.
+`npm run fixtures` makes the PDF and Word test CVs again; `node scripts/screenshots.mjs` takes the pictures above.
 
-## Limits
+**Deployment**: every push to `main` builds the app and publishes it to GitHub Pages (`.github/workflows/pages.yml`), then
+checks that the published page is the new build. `dist/` uses relative paths, so any static web space will do.
 
-- Seven boards with open APIs: mostly remote, German, British and Swedish jobs. The big sites can only be linked to,
-  so their jobs are not ranked. Nursing, trades and similar CVs therefore often find few postings; the app says so instead of filling
-  the list with poor matches.
-- Rule-based reading: a CV in an unusual layout may need its profile corrected by hand (that is why step 2 exists).
-- The resume rearranges your CV; it does not write new sentences about your work. An unusual layout may need lines
-  sorted by hand in the editor. A new resume needs the CV again after a reload.
-- Scanned PDFs (images of text) cannot be read; the app says so.
+## Tests
+
+| Suite | Count | What |
+|---|---:|---|
+| Unit, integration, regression (Vitest) | 420 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 1,500 jobs |
+| End-to-end (Playwright) | 90 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
+| Live contract | 20 | each real board and company system still answers, allows browser calls and can be read |
+
+The end-to-end tests answer the boards from `tests/fixtures/api` and fix the clock, so they need no internet and give the
+same scores every run. Coverage of the code without the pages: 99% of lines, 89% of branches (CI fails below 85% lines, 75% branches). Test data
+comes from builders (`tests/builders`), pages are behind page objects (`e2e/pages`).
+
+## Known limits
+
+- Eight open boards: mostly remote, German, British and Swedish jobs. Nursing, trades and similar CVs often find few
+  postings; the app says so instead of filling the list with poor matches.
+- Reading is rule-based. An unusual layout may need corrections, which is what My Profile is for. Scanned PDFs cannot be read.
+- Eligibility comes from the posting's words. It is a hint, not legal advice.
+- Salaries are compared only in the same currency.
+- PDFs use the standard fonts: Western European letters only. For other scripts use Word or print.
+- Company systems other than the four named (for example Workday) cannot be searched. External AI services are not offered:
+  they would need a key that a page without a server cannot protect.
+
+## Troubleshooting
+
+| What you see | What helps |
+|---|---|
+| "... could not be reached" | The board is down or limits requests. "Try these boards again" asks only those |
+| No jobs, or very few | Add a role in My Profile, lower the minimum score, look at the active filters, or use the links to other sites |
+| "Choose your CV again" | The CV's text is not kept by default. Settings: "Also keep the text of my CV, resumes and letters" |
+| Nothing is remembered | Private windows and blocked site data. The app then works until the page is closed; use a backup |
+| Port 5180 is in use | Stop the other preview: the browser tests start their own |
 
 The sample CVs in `public/samples` are fictional. MIT licence.
