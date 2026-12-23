@@ -119,7 +119,7 @@ export class ResumeActions {
   }
 
   renameSection(index: number, heading: string): void {
-    this.changeSection(index, `heading-${index}`, (s) => ({ ...s, heading }), false);
+    this.changeSection(index, '', (s) => ({ ...s, heading }), true);
   }
 
   setSectionHidden(index: number, hidden: boolean): void {
