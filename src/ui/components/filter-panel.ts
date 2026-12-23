@@ -16,6 +16,7 @@ import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus } from '../.
 import { h, mount } from '../dom';
 import { promptDialog } from './dialog';
 import {
+  afterPause,
   button,
   checkbox,
   checkGroup,
@@ -50,8 +51,20 @@ function moreFilters(controller: Controller, state: AppState): HTMLElement {
     { class: 'filter-grid' },
     group(
       'Job',
-      textField('f-title', 'Title contains', f.title, (title) => set({ title }), { live: true }),
-      textField('f-company', 'Company contains', f.company, (company) => set({ company }), { live: true }),
+      textField(
+        'f-title',
+        'Title contains',
+        f.title,
+        afterPause((title) => set({ title })),
+        { live: true },
+      ),
+      textField(
+        'f-company',
+        'Company contains',
+        f.company,
+        afterPause((company) => set({ company })),
+        { live: true },
+      ),
       selectField(
         'f-industry',
         'Industry',
@@ -70,7 +83,13 @@ function moreFilters(controller: Controller, state: AppState): HTMLElement {
     group(
       'Place',
       selectField('f-country', 'Country', countryOptions('Any'), f.country, (country) => set({ country })),
-      textField('f-city', 'City', f.city, (city) => set({ city }), { live: true }),
+      textField(
+        'f-city',
+        'City',
+        f.city,
+        afterPause((city) => set({ city })),
+        { live: true },
+      ),
       checkGroup<ArrangementKind>(
         'f-arrangement',
         'Way of working',
@@ -191,6 +210,7 @@ export function filterPanel(controller: Controller): FilterPanel {
   const state = controller.store.get();
   const f = state.filters;
   const set = (change: Partial<Filters>) => controller.setFilters(change);
+  const setText = afterPause((text) => set({ text }));
   const output = h('output', { id: 'min-score-value', for: 'min-score' }, f.minScore);
   const savedLabel = h('span', { id: 'saved-count' });
   const chips = h('ul', { class: 'filter-chips', 'aria-label': 'Active filters', 'data-testid': 'filter-chips' });
@@ -222,7 +242,7 @@ export function filterPanel(controller: Controller): FilterPanel {
     placeholder: 'Title, company, place',
     'aria-label': 'Filter by title, company or place',
     value: f.text,
-    oninput: (e: Event) => set({ text: (e.target as HTMLInputElement).value }),
+    oninput: (e: Event) => setText((e.target as HTMLInputElement).value),
   });
   const remote = checkbox('remote-only', 'Remote only', f.remoteOnly, (remoteOnly) => set({ remoteOnly }));
   const blocked = checkbox('show-blocked', 'Also jobs not open to me', f.showBlocked, (showBlocked) =>

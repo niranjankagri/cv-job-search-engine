@@ -103,6 +103,9 @@
   background: var(--chart);
   border-radius: 0 4px 4px 0;
 }
+.bar.none {
+  min-width: 0;
+}
 .bar-value {
   color: var(--muted);
   font-size: 0.85rem;

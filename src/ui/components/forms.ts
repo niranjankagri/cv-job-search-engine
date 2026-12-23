@@ -4,6 +4,15 @@ import { h, type Child } from '../dom';
 const valueOf = (event: Event): string =>
   (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
 
+/** Runs `action` once typing has paused, so a long list is not filtered for every letter. */
+export function afterPause(action: (value: string) => void, wait = 150): (value: string) => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (value) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => action(value), wait);
+  };
+}
+
 interface FieldOptions {
   readonly hint?: string | undefined;
   readonly placeholder?: string;

@@ -12,18 +12,16 @@ export interface BarOptions {
   /** Shows each number's share of this total. */
   readonly total?: number;
   readonly note?: (item: Count, index: number) => string;
-  /** Marks a bar that needs attention, together with its note. */
-  readonly muted?: (item: Count, index: number) => boolean;
 }
 
 /** Horizontal bars, for named groups. */
-export function barChart(label: string, items: readonly Count[], { total, note, muted }: BarOptions = {}): HTMLElement {
+export function barChart(label: string, items: readonly Count[], { total, note }: BarOptions = {}): HTMLElement {
   const max = Math.max(1, ...items.map((item) => item.count));
   return h(
     'ol',
     { class: 'bars', 'aria-label': label },
     items.map((item, i) => {
-      const bar = h('span', { class: `bar${muted?.(item, i) ? ' muted' : ''}`, 'aria-hidden': 'true' });
+      const bar = h('span', { class: item.count ? 'bar' : 'bar none', 'aria-hidden': 'true' });
       bar.style.setProperty('--size', `${(100 * item.count) / max}%`);
       const extra = note?.(item, i) ?? (total ? share(item.count, total) : '');
       return h(
