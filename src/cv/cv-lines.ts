@@ -4,8 +4,8 @@
  * Nothing is dropped or reworded here. The work is to tell titles, dates and bullets apart, and to put bullets back
  * together that a PDF broke over several lines. When a line is unclear it stays plain text, in its place.
  */
-import { hasDateRange, withoutDateRanges } from '../cv/experience-dates';
-import type { ResumeLine } from './resume';
+import { hasDateRange, withoutDateRanges } from './experience-dates';
+import type { ResumeLine } from '../resume/resume';
 
 const MARKER = /^[•\-*–·▪●◦‣]\s+/;
 

@@ -10,7 +10,7 @@ import { headerLines, parseHeadline } from '../cv/profile-parser';
 import { splitSections, type Section, type SectionKind } from '../cv/sections';
 import { writtenLanguage } from '../match/job-features';
 import type { Profile } from '../model/types';
-import { experienceLines, plainLines } from './cv-lines';
+import { experienceLines, plainLines } from '../cv/cv-lines';
 import { customSkills, readRequirement, skillWordings, type JobTarget, type Requirement } from './requirement';
 import type { Resume, ResumeLine, ResumeSection } from './resume';
 

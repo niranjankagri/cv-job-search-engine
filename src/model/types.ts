@@ -2,6 +2,7 @@
  * The data the whole app passes around. Kept as plain, JSON-safe objects so a profile and saved jobs can go into
  * localStorage as they are.
  */
+import type { Confidence, ConfidenceField } from '../cv/cv-details';
 import type { LanguageLevel } from '../knowledge/languages';
 import type { Level } from '../knowledge/titles';
 import type { Eligibility } from '../match/eligibility';
@@ -17,6 +18,8 @@ export interface ProfileSkill {
   /** Core skills (named more than once, or in the CV's skills section or headline) count more in the match. */
   readonly core: boolean;
   readonly source: SkillSource;
+  /** Used in the current job (true) or only in earlier ones (false); undefined when the CV does not tell. */
+  readonly current?: boolean;
 }
 
 export interface ProfileLanguage {
@@ -73,6 +76,10 @@ export interface Profile {
   /** Since version 2. Undefined when the CV gives no hint either way. */
   readonly industries?: readonly string[];
   readonly leadership?: boolean;
+  /** Years in jobs of the main profession, when it differs from all years. */
+  readonly relevantYears?: number;
+  /** How sure the reader is of each part, for the profile editor. A part that the user edited is not listed. */
+  readonly confidence?: Partial<Readonly<Record<ConfidenceField, Confidence>>>;
 }
 
 export type SourceId = 'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';

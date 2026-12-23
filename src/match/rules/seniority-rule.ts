@@ -14,7 +14,7 @@ export class SeniorityRule implements ScoringRule {
   readonly max = 10;
 
   evaluate({ features, index }: RuleContext): RuleResult {
-    const { level: mine, yearsOfExperience: years } = index.profile;
+    const { level: mine, yearsOfExperience: years, relevantYears } = index.profile;
     const reasons: Reason[] = [];
     let points = 7;
     if (features.level) {
@@ -37,11 +37,12 @@ export class SeniorityRule implements ScoringRule {
       }
     }
     if (features.requiredYears !== undefined) {
-      if (years + 1 < features.requiredYears) {
+      const have = relevantYears === undefined ? `${years}` : `${relevantYears} in this profession (${years} in all)`;
+      if ((relevantYears ?? years) + 1 < features.requiredYears) {
         points = Math.min(points, 2);
-        reasons.push({ kind: 'minus', text: `Asks for ${features.requiredYears}+ years, you have ${years}` });
+        reasons.push({ kind: 'minus', text: `Asks for ${features.requiredYears}+ years, you have ${have}` });
       } else {
-        reasons.push({ kind: 'plus', text: `Asks for ${features.requiredYears}+ years, you have ${years}` });
+        reasons.push({ kind: 'plus', text: `Asks for ${features.requiredYears}+ years, you have ${have}` });
       }
     }
     return { rule: this.name, points, max: this.max, reasons };

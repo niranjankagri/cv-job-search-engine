@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { docxToText } from '../../src/cv/docx';
 import { parseProfile } from '../../src/cv/profile-parser';
 import { splitSections } from '../../src/cv/sections';
-import { experienceLines, plainLines } from '../../src/resume/cv-lines';
+import { experienceLines, plainLines } from '../../src/cv/cv-lines';
 import { escapeXml, resumeToDocx } from '../../src/resume/docx-writer';
 import { guessTitle, matchReport, type JobTarget } from '../../src/resume/requirement';
 import {
