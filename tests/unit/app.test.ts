@@ -176,7 +176,7 @@ describe('saved jobs, filters, storage', () => {
     expect(titles(controller.store.get())).not.toContain('Content Marketing Manager');
   });
 
-  it('"Forget everything" removes profile, saved jobs, board choice and cache', async () => {
+  it('forgetting everything removes profile, saved jobs, board choice and cache', async () => {
     const { controller, store } = setup();
     await controller.readSample('nurse');
     await controller.findJobs();
@@ -200,10 +200,12 @@ describe('saved jobs, filters, storage', () => {
     expect(storage.loadSources()).toEqual(SOURCE_IDS);
   });
 
-  it('cannot go to the profile or jobs step without a profile', () => {
+  it('every page can be opened without a profile, and a search then does nothing', () => {
     const { controller } = setup();
     controller.goTo('results');
-    expect(controller.store.get().step).toBe('cv');
+    expect(controller.store.get().step).toBe('results');
+    void controller.findJobs();
+    expect(controller.store.get().search).toBeUndefined();
   });
 
   it('store listeners get the old and new state, and can unsubscribe', () => {

@@ -1,55 +1,91 @@
 /**
- * The page: header, step navigation, status line, the current step, and the footer with the job boards' credits
- * and "Forget everything". Re-renders the step when the step or its data changes; on the results step only the
- * list is rebuilt when filters or saved jobs change.
+ * The frame around every page: brand, navigation, messages and the footer. It shows the view of the current step and
+ * passes on state changes. A view updates itself, or answers that it wants to be built again; then the focus, opened
+ * parts and the scroll position are carried over.
  */
 import type { Controller } from '../app/controller';
 import type { AppState, Step } from '../app/store';
 import { SOURCE_INFO } from '../jobs/source-factory';
+import { hasUnkeptWork } from './components/document-panel';
+import { emptyState } from './components/empty';
+import { button } from './components/forms';
 import { h, mount } from './dom';
-import { cvStep } from './components/cv-step';
-import { profileStep } from './components/profile-step';
-import { renderList, resultsStep } from './components/results-step';
-import { renderResume, resumeStep } from './components/resume-step';
+import { icon, type IconName } from './icons';
+import { hashOf } from './router';
+import type { View, ViewContext, ViewFactory } from './view';
+import { dashboardView } from './views/dashboard-view';
+import { interviewView } from './views/interview-view';
+import { letterView } from './views/letter-view';
+import { profileView } from './views/profile-view';
+import { resultsView } from './views/results-view';
+import { resumeView } from './views/resume-view';
+import { savedView } from './views/saved-view';
+import { settingsView } from './views/settings-view';
+import { startView } from './views/start-view';
+import { trackerView } from './views/tracker-view';
 
-const STEPS: ReadonlyArray<[Step, string]> = [
-  ['cv', 'CV'],
-  ['profile', 'Profile'],
-  ['results', 'Jobs'],
-  ['resume', 'Resume'],
-];
+interface Page {
+  readonly label: string;
+  readonly icon: IconName;
+  readonly view: ViewFactory;
+  /** Shows nothing useful without a profile. */
+  readonly needsProfile?: boolean;
+}
+
+const PAGES: Readonly<Record<Step, Page>> = {
+  cv: { label: 'Start', icon: 'start', view: startView },
+  dashboard: { label: 'Dashboard', icon: 'dashboard', view: dashboardView },
+  profile: { label: 'My Profile', icon: 'profile', view: profileView, needsProfile: true },
+  results: { label: 'Discover Jobs', icon: 'results', view: resultsView, needsProfile: true },
+  saved: { label: 'Saved Jobs', icon: 'saved', view: savedView },
+  tracker: { label: 'Application Tracker', icon: 'tracker', view: trackerView },
+  resume: { label: 'Resume Builder', icon: 'resume', view: resumeView },
+  letter: { label: 'Cover Letter', icon: 'letter', view: letterView },
+  interview: { label: 'Interview Preparation', icon: 'interview', view: interviewView },
+  settings: { label: 'Settings', icon: 'settings', view: settingsView },
+};
+
+/** Pages that stay as they were left: a long list of jobs with its opened descriptions. */
+const KEPT: readonly Step[] = ['results'];
+/** A message that is no error leaves by itself. */
+const MESSAGE_TIME = 8000;
 
 export function startApp(root: HTMLElement, controller: Controller, now: () => Date = () => new Date()): void {
-  const nav = h('nav', { class: 'steps', 'aria-label': 'Steps' });
-  const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite', 'data-testid': 'status' });
-  const main = h('main', { id: 'main' });
-  let list: HTMLElement | undefined;
-  let resumeView: HTMLElement | undefined;
-
-  const footer = h(
-    'footer',
-    {},
-    h(
-      'p',
-      {},
-      'Jobs from ',
-      SOURCE_INFO.flatMap((info, i) => [
-        h('a', { href: info.homepage, target: '_blank', rel: 'noopener' }, info.name),
-        i < SOURCE_INFO.length - 1 ? ', ' : '',
-      ]),
-      '. Every posting links to its original page; apply there.',
-    ),
-    h(
-      'p',
-      {},
-      'Your CV is read, and resumes are written, in this browser; nothing is sent anywhere. The profile and saved jobs stay in this browser. ',
-      h(
-        'button',
-        { type: 'button', class: 'link danger', 'data-testid': 'forget', onclick: () => controller.forgetEverything() },
-        'Forget everything',
-      ),
-    ),
+  const context: ViewContext = { controller, now };
+  const links = new Map<Step, { link: HTMLAnchorElement; count: HTMLElement }>();
+  const menu = h('button', { type: 'button', class: 'menu', 'aria-expanded': 'false', 'aria-controls': 'pages' });
+  const list = h(
+    'ul',
+    { id: 'pages' },
+    (Object.entries(PAGES) as [Step, Page][]).map(([step, page]) => {
+      const count = h('span', { class: 'nav-count' });
+      const link = h('a', { href: hashOf(step) }, icon(page.icon), h('span', {}, page.label), count);
+      link.addEventListener('click', (event) => {
+        // The router changes the address after the page; new tabs and windows are left to the browser.
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        openMenu(false);
+        controller.goTo(step);
+      });
+      links.set(step, { link, count });
+      return h('li', {}, link);
+    }),
   );
+  const nav = h('nav', { class: 'pages', 'aria-label': 'Pages' }, menu, list);
+  const openMenu = (open: boolean) => {
+    menu.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  };
+  menu.addEventListener('click', () => openMenu(!nav.classList.contains('open')));
+
+  const status = h('p', { role: 'status', 'aria-live': 'polite', 'data-testid': 'status' });
+  const toast = h(
+    'div',
+    { class: 'status no-print' },
+    status,
+    button('×', () => toast.classList.add('gone'), { css: 'icon-button', 'aria-label': 'Close message' }),
+  );
+  const main = h('main', { id: 'main' });
 
   mount(
     root,
@@ -64,102 +100,150 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
           'div',
           {},
           h('h1', {}, 'CV Job Search'),
-          h('p', { class: 'tagline' }, 'Jobs ranked for your CV, with the reasons. A resume for each one.'),
+          h('p', { class: 'tagline' }, 'Find it, apply for it, keep track of it.'),
         ),
       ),
       nav,
     ),
-    status,
-    main,
-    footer,
+    h('div', { class: 'content' }, main, footer(controller)),
+    toast,
   );
 
-  const renderNav = (state: AppState) => {
-    mount(
-      nav,
-      h(
-        'ol',
-        {},
-        STEPS.map(([step, label], i) => {
-          const reachable =
-            step === 'cv' ||
-            ((step === 'profile' || step === 'resume') && !!state.profile) ||
-            (step === 'results' && state.results.length > 0);
-          return h(
-            'li',
-            {},
-            h(
-              'button',
-              {
-                type: 'button',
-                'aria-current': state.step === step ? 'step' : undefined,
-                disabled: !reachable,
-                onclick: () => controller.goTo(step),
-              },
-              h('span', { class: 'step-number' }, `${i + 1}.`),
-              ` ${label}`,
-            ),
-          );
-        }),
+  let view: View;
+  let shown: Step;
+  const kept = new Map<Step, { view: View; scroll: number }>();
+
+  const build = (state: AppState): View => {
+    const page = PAGES[state.step];
+    if (!page.needsProfile || state.profile) return page.view(context);
+    return {
+      element: h(
+        'section',
+        { class: 'step' },
+        h('h2', {}, page.label),
+        emptyState(
+          'Your CV comes first',
+          'The profile and the search are made from it. It is read in this browser and not uploaded.',
+          button('Choose your CV', () => controller.goTo('cv'), { css: 'primary' }),
+        ),
       ),
+      update: (next, before) => next.profile === before.profile,
+    };
+  };
+
+  const rebuild = (state: AppState) => {
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
+    const open = [...main.querySelectorAll<HTMLElement>('details[data-testid]')].map(
+      (d) => [d.dataset.testid, (d as HTMLDetailsElement).open] as const,
     );
-  };
-
-  const renderStep = (state: AppState) => {
-    // Keep the keyboard focus on the same control across a re-render (chip inputs, checkboxes).
-    const focusedId = document.activeElement instanceof HTMLElement ? document.activeElement.id : '';
-    list = undefined;
-    resumeView = undefined;
-    if (state.step === 'cv') mount(main, cvStep(controller));
-    else if (state.step === 'profile') mount(main, profileStep(controller));
-    else if (state.step === 'resume') {
-      const resume = resumeStep(controller);
-      resumeView = resume.view;
-      mount(main, resume.element);
-    } else {
-      const results = resultsStep(controller, now());
-      list = results.list;
-      mount(main, results.element);
+    const scroll = window.scrollY;
+    view = build(state);
+    for (const [id, isOpen] of open) {
+      const details = view.element.querySelector<HTMLDetailsElement>(`details[data-testid="${id}"]`);
+      if (details && details.open !== isOpen) details.open = isOpen;
     }
-    if (focusedId) document.getElementById(focusedId)?.focus();
+    mount(main, view.element);
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+    window.scrollTo(0, scroll);
   };
 
-  const renderStatus = (state: AppState) => {
-    status.textContent = state.status.message;
-    status.className = `status ${state.status.kind}`;
-    root.setAttribute('aria-busy', state.status.kind === 'busy' ? 'true' : 'false');
+  const openPage = (state: AppState) => {
+    if (KEPT.includes(shown)) kept.set(shown, { view, scroll: window.scrollY });
+    const before = kept.get(state.step);
+    kept.delete(state.step);
+    shown = state.step;
+    view = before?.view ?? build(state);
+    mount(main, view.element);
+    // Keyboard and screen reader users start at the new page's heading.
+    const heading = main.querySelector('h2');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+    window.scrollTo(0, before?.scroll ?? 0);
+  };
+
+  const showNav = (state: AppState) => {
+    const counts: Partial<Record<Step, number>> = {
+      results: state.results.length,
+      saved: Object.keys(state.saved).length,
+      tracker: Object.keys(state.applications).length,
+    };
+    for (const [step, { link, count }] of links) {
+      if (step === state.step) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+      count.textContent = counts[step] ? String(counts[step]) : '';
+    }
+    mount(
+      menu,
+      icon(PAGES[state.step].icon),
+      h('span', {}, PAGES[state.step].label),
+      h('span', { 'aria-hidden': 'true' }, '▾'),
+    );
+    menu.setAttribute('aria-label', `Pages, now: ${PAGES[state.step].label}`);
+  };
+
+  let hiding: ReturnType<typeof setTimeout> | undefined;
+  const showStatus = ({ status: { kind, message } }: AppState) => {
+    clearTimeout(hiding);
+    status.textContent = message;
+    toast.className = `status no-print ${kind}${message ? '' : ' gone'}`;
+    root.setAttribute('aria-busy', kind === 'busy' ? 'true' : 'false');
+    if (message && kind === 'idle') hiding = setTimeout(() => toast.classList.add('gone'), MESSAGE_TIME);
+  };
+  const showTheme = ({ settings }: AppState) => {
+    document.documentElement.dataset.theme = settings.theme;
   };
 
   controller.store.subscribe((state, previous) => {
-    if (state.status !== previous.status) renderStatus(state);
-    const stepChanged =
+    if (state.status !== previous.status) showStatus(state);
+    if (state.settings !== previous.settings) showTheme(state);
+    if (!state.profile && previous.profile) kept.clear();
+    for (const [step, other] of kept) if (!other.view.update(state, previous)) kept.delete(step);
+    if (state.step !== shown) openPage(state);
+    else if (!view.update(state, previous)) rebuild(state);
+    if (
       state.step !== previous.step ||
-      (state.step === 'profile' && (state.profile !== previous.profile || state.sources !== previous.sources)) ||
-      (state.step === 'results' && (state.outcomes !== previous.outcomes || state.profile !== previous.profile)) ||
-      (state.step === 'resume' && state.resume?.revision !== previous.resume?.revision);
-    if (stepChanged) {
-      renderNav(state);
-      renderStep(state);
-      if (state.step !== previous.step) {
-        // Move focus to the new step's heading, so keyboard and screen reader users start there.
-        const heading = main.querySelector('h2');
-        heading?.setAttribute('tabindex', '-1');
-        heading?.focus();
-      }
-    } else if (
-      list &&
-      (state.results !== previous.results || state.filters !== previous.filters || state.saved !== previous.saved)
-    ) {
-      renderList(list, controller, now());
-    } else if (resumeView && state.resume !== previous.resume) {
-      // The user is typing: refresh what depends on the text, leave the editor (and the cursor) alone.
-      renderResume(resumeView, controller);
-    }
-    if (state.jobs !== previous.jobs || state.profile !== previous.profile) renderNav(state);
+      state.results !== previous.results ||
+      state.saved !== previous.saved ||
+      state.applications !== previous.applications
+    )
+      showNav(state);
+  });
+
+  // Written texts that are not kept in the browser would be lost with the page.
+  window.addEventListener('beforeunload', (event) => {
+    if (hasUnkeptWork(controller.store.get())) event.preventDefault();
   });
 
   const state = controller.store.get();
-  renderNav(state);
-  renderStep(state);
-  renderStatus(state);
+  shown = state.step;
+  view = build(state);
+  mount(main, view.element);
+  showNav(state);
+  showStatus(state);
+  showTheme(state);
 }
+
+const footer = (controller: Controller): HTMLElement =>
+  h(
+    'footer',
+    { class: 'no-print' },
+    h(
+      'p',
+      {},
+      'Jobs from ',
+      SOURCE_INFO.flatMap((info, i) => [
+        h('a', { href: info.homepage, target: '_blank', rel: 'noopener' }, info.name),
+        i < SOURCE_INFO.length - 1 ? ', ' : '',
+      ]),
+      '. Every posting links to its original page; apply there.',
+    ),
+    h(
+      'p',
+      { 'data-testid': 'privacy' },
+      'Your CV is read, and documents are written, in this browser; they are not uploaded. A search sends role and skill names to the job boards. ',
+      button('Privacy and your data', () => controller.goTo('settings'), {
+        css: 'link',
+        'data-testid': 'privacy-link',
+      }),
+    ),
+  );

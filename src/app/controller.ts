@@ -69,9 +69,6 @@ export function initialState(storage: AppStorage): AppState {
   };
 }
 
-/** Pages that make no sense before there is a profile. */
-const NEEDS_PROFILE: readonly Step[] = ['profile', 'results', 'resume', 'letter', 'interview'];
-
 const storageMessage = (error: unknown): string =>
   error instanceof Error && /quota/i.test(`${error.name} ${error.message}`)
     ? 'Your browser\u2019s storage is full, so the last change is only kept until you close the page. Delete old versions in Settings, or save a backup.'
@@ -245,7 +242,6 @@ export class Controller {
   // ---- Pages and messages ----
 
   goTo(step: Step): void {
-    if (NEEDS_PROFILE.includes(step) && !this.store.get().profile) return;
     this.store.update({ step, status: { kind: 'idle', message: '' } });
   }
 
