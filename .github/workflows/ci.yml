@@ -1,5 +1,5 @@
-# Every push and pull request: lint, type check, unit tests with coverage, build, end-to-end tests (Playwright,
-# job boards answered from tests/fixtures/api, so no internet needed and the same scores every run).
+# Every push and pull request: formatting, lint, type check, unit tests with coverage, build, end-to-end tests with
+# accessibility and layout checks (Playwright in Chromium, main paths also in Firefox and WebKit; job boards answered from tests/fixtures/api, so no internet needed and the same scores every run).
 # Weekly and on demand: contract tests against the real job boards, to notice when one changes its API.
 name: CI
 
@@ -31,6 +31,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
       - name: Unit tests with coverage (fails below the thresholds in vitest.config.ts)
@@ -42,6 +43,9 @@ jobs:
           const row=k=>'| '+k+' | '+t[k].pct+'% | '+t[k].covered+'/'+t[k].total+' |';
           console.log(['### Unit test coverage','','| | % | covered |','|---|---:|---:|',...['lines','branches','functions','statements'].map(row)].join('\n'))" >> "$GITHUB_STEP_SUMMARY" || true
       - run: npm run build
+      - name: The build works in a sub-folder (GitHub Pages)
+        run: |
+          if grep -nE '(src|href)="/' dist/index.html; then echo "::error::index.html has absolute paths"; exit 1; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -61,7 +65,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7
         if: always()
