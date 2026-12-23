@@ -2,9 +2,10 @@
  * Runs one search over all chosen boards.
  *
  * Boards are asked in parallel and independently: one that is down or slow costs its own results only, and the
- * page says which board failed. Postings that several boards carry (same title and company) are shown once.
+ * page says which board failed. Postings that several boards carry are shown once (jobs/dedupe.ts).
  */
 import type { Job, SourceId } from '../model/types';
+import { dedupe } from './dedupe';
 import type { HttpClient } from './http';
 import { fetchJobs, type JobSource, type SearchQuery } from './sources/source';
 
@@ -18,19 +19,6 @@ export interface SourceOutcome {
 export interface SearchResult {
   readonly jobs: readonly Job[];
   readonly outcomes: readonly SourceOutcome[];
-}
-
-const dedupeKey = (job: Job): string => `${job.title}|${job.company}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, '');
-
-/** Newer posting wins when two boards carry the same job. */
-export function dedupe(jobs: readonly Job[]): Job[] {
-  const byKey = new Map<string, Job>();
-  for (const job of jobs) {
-    const key = dedupeKey(job);
-    const existing = byKey.get(key);
-    if (!existing || (job.postedAt ?? '') > (existing.postedAt ?? '')) byKey.set(key, job);
-  }
-  return [...byKey.values()];
 }
 
 export async function search(

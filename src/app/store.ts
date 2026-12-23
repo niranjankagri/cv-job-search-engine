@@ -91,20 +91,46 @@ export class Store {
   }
 }
 
+/** Why a job is not in the list. Every hidden job has exactly one reason, so the numbers add up. */
+export type HiddenBy = 'excluded-word' | 'not-open' | 'below-score' | 'filter';
+
+/** Undefined when the job is shown. The first reason in this order counts. */
+export function hiddenBy(
+  result: ScoredJob,
+  { filters, saved }: Pick<AppState, 'filters' | 'saved'>,
+): HiddenBy | undefined {
+  if (result.excluded) return 'excluded-word';
+  if (filters.savedOnly) return result.job.id in saved ? undefined : 'filter';
+  if (result.blocked && !filters.showBlocked) return 'not-open';
+  if (result.score < filters.minScore) return 'below-score';
+  if (filters.remoteOnly && result.features.arrangement.kind !== 'remote') return 'filter';
+  const text = filters.text.trim().toLowerCase();
+  const { title, company, location } = result.job;
+  return text && !`${title} ${company} ${location}`.toLowerCase().includes(text) ? 'filter' : undefined;
+}
+
+export interface ResultCounts {
+  readonly total: number;
+  readonly shown: number;
+  readonly hidden: Readonly<Record<HiddenBy, number>>;
+}
+
+/** shown + all hidden = total. */
+export function countResults(state: AppState): ResultCounts {
+  const hidden: Record<HiddenBy, number> = { 'excluded-word': 0, 'not-open': 0, 'below-score': 0, filter: 0 };
+  let shown = 0;
+  for (const result of state.results) {
+    const reason = hiddenBy(result, state);
+    if (reason) hidden[reason] += 1;
+    else shown += 1;
+  }
+  return { total: state.results.length, shown, hidden };
+}
+
 /** The jobs to show under the current filters, in the chosen order. */
 export function visibleResults(state: AppState): ScoredJob[] {
-  const { filters, saved } = state;
-  const text = filters.text.trim().toLowerCase();
-  const list = state.results.filter((r) => {
-    if (r.excluded) return false;
-    if (filters.savedOnly) return r.job.id in saved;
-    if (r.blocked && !filters.showBlocked) return false;
-    if (r.score < filters.minScore) return false;
-    if (filters.remoteOnly && !r.job.remote) return false;
-    if (text && !`${r.job.title} ${r.job.company} ${r.job.location}`.toLowerCase().includes(text)) return false;
-    return true;
-  });
-  if (filters.sort === 'newest') {
+  const list = state.results.filter((result) => !hiddenBy(result, state));
+  if (state.filters.sort === 'newest') {
     return [...list].sort((a, b) => (b.job.postedAt ?? '').localeCompare(a.job.postedAt ?? ''));
   }
   return list;

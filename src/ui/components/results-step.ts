@@ -3,7 +3,7 @@
  * filters or saved jobs change, so typing in the filter box keeps its focus.
  */
 import type { Controller } from '../../app/controller';
-import { visibleResults, type AppState } from '../../app/store';
+import { countResults, visibleResults, type AppState } from '../../app/store';
 import { countryByCode } from '../../knowledge/places';
 import { h, mount } from '../dom';
 import { jobCard } from './job-card';
@@ -22,21 +22,21 @@ function profileSummary(state: AppState): string {
 export function renderList(container: HTMLElement, controller: Controller, now: Date, limit = PAGE): void {
   const state = controller.store.get();
   const visible = visibleResults(state);
-  const hidden = state.results.filter((r) => !r.excluded).length - visible.length;
-  const blocked = state.results.filter((r) => r.blocked).length;
+  const { total, shown, hidden } = countResults(state);
+  const why = [
+    [hidden['below-score'], 'below your minimum score'],
+    [hidden['not-open'], 'not open to you'],
+    [hidden.filter, 'left out by your filters'],
+    [hidden['excluded-word'], 'with a word you excluded'],
+  ] as const;
+  const hiddenText = why.flatMap(([count, text]) => (count > 0 ? [`${count} ${text}`] : [])).join(', ');
 
   const summary = h(
     'p',
     { class: 'count', role: 'status', 'data-testid': 'result-count' },
     state.filters.savedOnly
-      ? `${visible.length} saved job${visible.length === 1 ? '' : 's'}`
-      : `${visible.length} of ${state.results.length} jobs shown`,
-    hidden > 0 && !state.filters.savedOnly ? ` (${hidden} below your filters` : '',
-    hidden > 0 && !state.filters.savedOnly && blocked > 0 && !state.filters.showBlocked
-      ? `, ${blocked} not open to you)`
-      : hidden > 0 && !state.filters.savedOnly
-        ? ')'
-        : '',
+      ? `${shown} saved job${shown === 1 ? '' : 's'}`
+      : `${shown} of ${total} jobs shown${hiddenText ? `. Hidden: ${hiddenText}.` : ''}`,
   );
 
   const empty =

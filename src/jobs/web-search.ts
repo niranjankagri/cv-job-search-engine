@@ -4,6 +4,7 @@
  * Those sites have no API a web page may call, so the app cannot rank their jobs. It can save the typing: each link
  * carries the role and the place from the profile, nothing else from the CV, and only when the user opens it.
  */
+import { cityMatcher } from '../knowledge';
 import { countryByCode } from '../knowledge/places';
 import type { Profile } from '../model/types';
 import { rolePhrase } from './query-builder';
@@ -73,13 +74,58 @@ const CAREER_SITES = [
   'myworkdayjobs.com',
 ];
 
-export function webSearches(profile: Profile, title = profile.titles[0] ?? profile.headline): WebSearch[] {
+/** Where to search: the person's home, a place they want to move to, or remote. */
+export interface SearchPlace {
+  readonly label: string;
+  readonly countryCode?: string;
+  readonly city?: string;
+  readonly remote: boolean;
+}
+
+const countryName = (code: string | undefined): string => (code ? (countryByCode(code)?.name ?? code) : '');
+
+/**
+ * The places worth searching, most wanted first. Someone who wants to move is sent to the target countries (with the
+ * target cities in them), not to where they live now.
+ */
+export function searchPlaces({ city, countryCode, preference }: Profile): SearchPlace[] {
+  const { remote, onsite, hybrid, relocate, targetCountries = [], targetCities = [] } = preference;
+  const cityCountry = (name: string) => cityMatcher().find(name)[0]?.name.split('|')[1];
+  const targets: SearchPlace[] = !relocate
+    ? []
+    : [
+        ...targetCities.map((name) => {
+          const code = cityCountry(name);
+          return {
+            label: [name, countryName(code)].filter(Boolean).join(', '),
+            city: name,
+            remote: false,
+            ...(code ? { countryCode: code } : {}),
+          };
+        }),
+        ...targetCountries.map((code) => ({ label: countryName(code), countryCode: code, remote: false })),
+      ];
+  const home = { ...(countryCode ? { countryCode } : {}) };
+  const here = [city, countryName(countryCode)].filter(Boolean).join(', ');
+  const local =
+    onsite || hybrid ? [{ label: here || 'Anywhere', ...home, ...(city ? { city } : {}), remote: false }] : [];
+  const fromHome = remote
+    ? [{ label: `Remote${countryCode ? `, ${countryName(countryCode)}` : ''}`, ...home, remote: true }]
+    : [];
+  const places = [...targets, ...local, ...fromHome];
+  return places.length > 0 ? places : [{ label: here || 'Anywhere', ...home, remote: false }];
+}
+
+export function webSearches(
+  profile: Profile,
+  title = profile.titles[0] ?? profile.headline,
+  where: SearchPlace | undefined = searchPlaces(profile)[0],
+): WebSearch[] {
   const role = rolePhrase(title);
-  if (!role) return [];
-  const { countryCode, preference } = profile;
-  const city = profile.city ?? '';
-  const country = countryCode ? (countryByCode(countryCode)?.name ?? '') : '';
-  const remoteOnly = preference.remote && !preference.onsite;
+  if (!role || !where) return [];
+  const { countryCode, remote: remoteOnly } = where;
+  const city = where.city ?? '';
+  const country = countryName(countryCode);
   const place = remoteOnly ? country : [city, country].filter(Boolean).join(', ');
   const google = (q: string, extra: Record<string, string> = {}) =>
     `https://www.google.com/search?${new URLSearchParams({ q, ...extra })}`;
@@ -98,7 +144,7 @@ export function webSearches(profile: Profile, title = profile.titles[0] ?? profi
     {
       name: 'Indeed',
       hint: country || 'worldwide',
-      url: `https://${INDEED[countryCode ?? ''] ?? 'www'}.indeed.com/jobs?${new URLSearchParams({ q: role, l: remoteOnly ? 'Remote' : city })}`,
+      url: `https://${INDEED[countryCode ?? ''] ?? 'www'}.indeed.com/jobs?${new URLSearchParams({ q: role, l: remoteOnly ? 'Remote' : city || (INDEED[countryCode ?? ''] ? '' : country) })}`,
     },
     {
       name: 'Google Jobs',

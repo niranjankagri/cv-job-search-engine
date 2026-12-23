@@ -53,6 +53,8 @@ export class Controller {
     this.now = deps.now ?? (() => new Date());
     this.scorer = deps.scorer ?? new Scorer(undefined, this.now);
     this.http = this.freshHttp();
+    // Saved jobs are on the page at once, without a new search.
+    if (Object.keys(this.store.get().saved).length > 0) this.rescore();
   }
 
   private freshHttp(): HttpClient {

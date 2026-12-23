@@ -84,7 +84,7 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
           const reachable =
             step === 'cv' ||
             ((step === 'profile' || step === 'resume') && !!state.profile) ||
-            (step === 'results' && state.jobs.length > 0);
+            (step === 'results' && state.results.length > 0);
           return h(
             'li',
             {},
