@@ -1,7 +1,7 @@
 import { expect, test } from '../support/app-fixture';
 
 test.describe('from CV to ranked jobs', () => {
-  test('software tester: profile from the CV, QA jobs first, each with score and reasons @mobile', async ({
+  test('software tester: profile from the CV, QA jobs first, each with score and reasons @mobile @browsers', async ({
     cv,
     profile,
     results,

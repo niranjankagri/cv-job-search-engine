@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-/** Page object for step 1: choosing, pasting or sampling a CV. */
+/** Page object for the start page: choosing, pasting or sampling a CV. */
 export class CvPage {
   readonly root: Locator;
   readonly fileInput: Locator;

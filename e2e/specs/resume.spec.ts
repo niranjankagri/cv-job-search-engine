@@ -95,7 +95,7 @@ test.describe('resume for a job', () => {
 
     await page.emulateMedia({ media: 'print' });
     await expect(resume.preview).toBeVisible();
-    for (const hidden of [resume.heading, resume.matchHeading, resume.field('Name'), page.getByTestId('forget')])
+    for (const hidden of [resume.heading, resume.matchHeading, resume.field('Name'), page.getByTestId('privacy')])
       await expect(hidden).toBeHidden();
   });
 
@@ -110,7 +110,7 @@ test.describe('resume for a job', () => {
     await profile.findJobs();
     await results.job(0).saveButton.click();
     await page.reload();
-    await profile.findJobs();
+    // The results are back without a new search.
     await results.job(0).resumeButton.click();
     await expect(resume.cvNeeded).toContainText('The resume for Clinical Nurse Educator');
     await resume.cvNeeded.getByRole('button', { name: 'Choose your CV' }).click();

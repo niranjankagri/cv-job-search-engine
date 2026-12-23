@@ -1,6 +1,7 @@
 import type { Download, Locator, Page } from '@playwright/test';
+import { AppFrame } from './app-frame';
 
-/** Page object for step 4: a resume for one job. */
+/** Page object for the Resume Builder. */
 export class ResumePage {
   readonly root: Locator;
   readonly heading: Locator;
@@ -11,7 +12,7 @@ export class ResumePage {
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('resume-step');
-    this.heading = this.root.getByRole('heading', { name: '4. Resume for a job' });
+    this.heading = this.root.getByRole('heading', { name: 'Resume builder' });
     this.preview = page.getByTestId('resume-preview');
     this.changes = page.getByTestId('changes').getByRole('listitem');
     this.matchHeading = page.locator('#match-heading');
@@ -19,7 +20,7 @@ export class ResumePage {
   }
 
   async open(): Promise<void> {
-    await this.page.getByRole('button', { name: '4. Resume' }).click();
+    await new AppFrame(this.page).open('Resume Builder');
   }
 
   async createFor(title: string, description: string): Promise<void> {
@@ -38,13 +39,13 @@ export class ResumePage {
     return this.root.getByRole('button', { name: `I have ${name}: add it` });
   }
 
-  async download(button: 'Download Word (.docx)' | 'Download text'): Promise<Download> {
+  async download(button: 'Download Word (.docx)' | 'Download text' | 'Download PDF'): Promise<Download> {
     const download = this.page.waitForEvent('download');
     await this.root.getByRole('button', { name: button }).click();
     return download;
   }
 
   async print(): Promise<void> {
-    await this.root.getByRole('button', { name: 'Print or save as PDF' }).click();
+    await this.root.getByRole('button', { name: /^Print/ }).click();
   }
 }

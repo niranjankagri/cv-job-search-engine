@@ -12,6 +12,10 @@ export class JobCard {
   readonly viewLink: Locator;
   readonly resumeButton: Locator;
   readonly description: Locator;
+  readonly why: Locator;
+  readonly badges: Locator;
+  readonly letterButton: Locator;
+  readonly status: Locator;
 
   constructor(readonly root: Locator) {
     this.score = root.locator('.score .number');
@@ -22,7 +26,11 @@ export class JobCard {
     this.missingSkills = root.locator('.tag.lack');
     this.saveButton = root.getByRole('button', { name: /^Save/ });
     this.resumeButton = root.getByRole('button', { name: /^Create resume for / });
-    this.description = root.locator('details');
+    this.description = root.locator('details[data-part="text"]');
+    this.why = root.locator('details[data-part="why"]');
+    this.badges = root.locator('.badge');
+    this.letterButton = root.getByRole('button', { name: /^Write cover letter for / });
+    this.status = root.getByLabel(/^Application status of /);
     this.viewLink = root.getByRole('link', { name: /^View on / });
   }
 
@@ -31,7 +39,7 @@ export class JobCard {
   }
 }
 
-/** Page object for step 3: ranked jobs and filters. */
+/** Page object for Discover Jobs: the search, ranked jobs and filters. */
 export class ResultsPage {
   readonly root: Locator;
   readonly count: Locator;
@@ -41,6 +49,8 @@ export class ResultsPage {
   readonly boardCounts: Locator;
   readonly webSearch: Locator;
   readonly showMore: Locator;
+  readonly moreFilters: Locator;
+  readonly chips: Locator;
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('results-step');
@@ -49,6 +59,8 @@ export class ResultsPage {
     this.sourceErrors = page.getByTestId('source-error');
     this.empty = page.getByTestId('empty');
     this.boardCounts = page.getByTestId('board-counts').getByRole('listitem');
+    this.moreFilters = page.getByTestId('more-filters');
+    this.chips = page.getByTestId('filter-chips').locator('.chip');
     this.webSearch = page.getByTestId('web-search');
     this.showMore = this.root.getByRole('button', { name: /^Show more/ });
   }
@@ -70,15 +82,26 @@ export class ResultsPage {
   }
 
   async check(name: 'Remote only' | 'Also jobs not open to me' | RegExp, on = true): Promise<void> {
-    await this.root.getByLabel(name).setChecked(on);
+    await this.root.getByRole('checkbox', { name }).setChecked(on);
   }
 
   async filterText(text: string): Promise<void> {
     await this.root.getByRole('searchbox').fill(text);
   }
 
-  async sortBy(label: 'Best match' | 'Newest'): Promise<void> {
+  async sortBy(label: 'Best match' | 'Newest' | 'Salary' | 'Skill coverage' | 'Location'): Promise<void> {
     await this.root.getByLabel('Sort').selectOption({ label });
+  }
+
+  /** Opens "More filters" when needed and returns the field with this label. */
+  async filter(label: string): Promise<Locator> {
+    if (!(await this.moreFilters.evaluate((d) => (d as HTMLDetailsElement).open)))
+      await this.moreFilters.locator('summary').click();
+    return this.moreFilters.getByLabel(label, { exact: true });
+  }
+
+  async removeFilter(text: string): Promise<void> {
+    await this.root.getByRole('button', { name: `Remove filter ${text}` }).click();
   }
 
   async editProfile(): Promise<void> {

@@ -7,6 +7,7 @@ test.describe('editing the profile changes the ranking', () => {
     profile,
     results,
     boards,
+    app,
   }) => {
     await cv.useSample('software-tester');
     await profile.remove('skills', 'Playwright');
@@ -18,7 +19,7 @@ test.describe('editing the profile changes the ranking', () => {
     await profile.add('skills', 'Playwright');
     await profile.add('skills', 'Kubernetes');
     await expect(profile.chip('skills', 'Kubernetes')).toHaveClass(/core/);
-    await profile.root.page().getByRole('button', { name: '3. Jobs' }).click();
+    await app.open('Discover Jobs');
 
     const after = results.jobTitled('Senior QA Automation Engineer');
     expect(await after.scoreValue()).toBeGreaterThan(before);
@@ -28,7 +29,8 @@ test.describe('editing the profile changes the ranking', () => {
 
   test('remote only: on-site jobs become "not open to you"', async ({ cv, profile, results }) => {
     await cv.useSample('marketing-manager');
-    await profile.setPreference('On-site or hybrid in my country', false);
+    await profile.setPreference('On-site in my country', false);
+    await profile.setPreference('Hybrid in my country', false);
     await profile.findJobs();
     await results.setMinScore(0);
     expect(await results.titles()).not.toContain('Digital Marketing Manager (m/w/d)');
@@ -38,6 +40,7 @@ test.describe('editing the profile changes the ranking', () => {
     cv,
     profile,
     results,
+    app,
     page,
   }) => {
     await cv.useSample('marketing-manager');
@@ -48,6 +51,7 @@ test.describe('editing the profile changes the ranking', () => {
     expect(await results.titles()).not.toContain('Content Marketing Manager');
 
     await page.reload();
+    await app.open('My Profile');
     expect(await profile.chipTexts('exclude')).toEqual(['HubSpot']);
     expect(await profile.chipTexts('skills')).not.toContain('Copywriting');
   });
@@ -71,14 +75,26 @@ test.describe('results', () => {
     await expect(results.job(0).title).toHaveText('QA Engineer');
   });
 
-  test('saved jobs stay after a reload and are listed under "Saved"', async ({ cv, profile, results, page }) => {
+  test('saved jobs stay after a reload and are listed under "Saved"', async ({
+    cv,
+    profile,
+    results,
+    app,
+    boards,
+    page,
+  }) => {
     await cv.useSample('nurse');
     await profile.findJobs();
     await results.job(0).saveButton.click();
     await expect(results.job(0).saveButton).toHaveAttribute('aria-pressed', 'true');
 
     await page.reload();
-    await profile.findJobs();
+    // Without a new search: on the page for saved jobs, and as a filter of the results.
+    const requests = boards.requests.length;
+    await app.open('Saved Jobs');
+    await expect(page.getByTestId('saved-step').getByTestId('job')).toHaveCount(1);
+    expect(boards.requests.length).toBe(requests);
+    await app.open('Discover Jobs');
     await results.check(/^Saved \(1\)$/);
     await expect(results.jobs).toHaveCount(1);
     await expect(results.job(0).title).toHaveText('Clinical Nurse Educator');
@@ -112,7 +128,7 @@ test.describe('results', () => {
   test('a job shows its description on demand, and every board its count', async ({ cv, profile, results }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
-    await expect(results.boardCounts).toHaveCount(7);
+    await expect(results.boardCounts).toHaveCount(8);
     const { description } = results.job(0);
     await description.getByText('Job description').click();
     await expect(description).toContainText('Playwright');
@@ -143,11 +159,19 @@ test.describe('results', () => {
     await expect(results.job(0).title).toHaveText('Senior QA Automation Engineer');
   });
 
-  test('"Forget everything" clears the profile and saved jobs', async ({ cv, profile, results, page }) => {
+  test('the button "Forget everything" clears the profile and saved jobs, after a question', async ({
+    cv,
+    profile,
+    results,
+    settings,
+    page,
+  }) => {
     await cv.useSample('nurse');
     await profile.findJobs();
     await results.job(0).saveButton.click();
-    await page.getByTestId('forget').click();
+    await settings.forgetEverything('Cancel');
+    await expect(settings.root).toBeVisible();
+    await settings.forgetEverything('Forget everything');
     await expect(cv.root).toBeVisible();
     await page.reload();
     await expect(cv.root).toBeVisible();
@@ -192,7 +216,7 @@ test.describe('accessibility', () => {
     await page.keyboard.press('Enter');
     await page.getByTestId('find-jobs').focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: '3. Jobs for you' })).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Discover jobs' })).toBeFocused();
     await expect(cv.root).toHaveCount(0);
   });
 });
