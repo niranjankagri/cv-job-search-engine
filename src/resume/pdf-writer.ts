@@ -23,7 +23,7 @@ const plain = (text: string): string =>
   text
     .replace(/[\u00A0\u2007\u2009\u202F]/g, ' ')
     .replace(/[\u2010\u2011\u2212]/g, '-')
-    .replace(/[\u200B\uFEFF\u0000-\u001F]/g, '');
+    .replace(/[\u200B\uFEFF]|\p{Cc}/gu, '');
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = [];

@@ -37,7 +37,7 @@ const rows = (applications: Applications): string[][] => [
 ];
 
 /** Leading spaces and control characters do not stop a spreadsheet from reading a formula. */
-export const neutralised = (cell: string): string => (/^[\s\u0000-\u001F]*[=+\-@]/.test(cell) ? `'${cell}` : cell);
+export const neutralised = (cell: string): string => (/^[\s\p{Cc}]*[=+\-@]/u.test(cell) ? `'${cell}` : cell);
 
 export function applicationsToCsv(applications: Applications): string {
   const quoted = (cell: string) => `"${neutralised(cell).replace(/"/g, '""')}"`;
