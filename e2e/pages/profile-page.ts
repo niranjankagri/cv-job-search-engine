@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-/** Page object for step 2: the profile read from the CV. */
+/** Page object for My Profile: the profile read from the CV. */
 export class ProfilePage {
   readonly root: Locator;
   readonly heading: Locator;
@@ -8,8 +8,8 @@ export class ProfilePage {
 
   constructor(private readonly page: Page) {
     this.root = page.getByTestId('profile-step');
-    this.heading = this.root.getByRole('heading', { name: '2. Your profile' });
-    // exact: "On-site or hybrid in my country" is a label too.
+    this.heading = this.root.getByRole('heading', { name: 'My profile' });
+    // exact: "On-site in my country" is a label too.
     this.country = this.root.getByLabel('Country', { exact: true });
   }
 
@@ -33,10 +33,16 @@ export class ProfilePage {
   }
 
   async remove(list: 'titles' | 'skills' | 'languages' | 'exclude', text: string): Promise<void> {
-    await this.page.getByTestId(list).getByRole('button', { name: `Remove ${text}` }).click();
+    await this.page
+      .getByTestId(list)
+      .getByRole('button', { name: `Remove ${text}` })
+      .click();
   }
 
-  async setPreference(name: 'Remote' | 'On-site or hybrid in my country' | 'Open to relocating abroad', on: boolean): Promise<void> {
+  async setPreference(
+    name: 'Remote' | 'On-site in my country' | 'Hybrid in my country' | 'Open to relocating abroad',
+    on: boolean,
+  ): Promise<void> {
     await this.root.getByLabel(name, { exact: true }).setChecked(on);
   }
 

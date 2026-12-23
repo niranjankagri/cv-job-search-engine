@@ -5,11 +5,13 @@
  * field gives jobs with empty values (and a failing weekly live contract test), never a crash in the page.
  */
 import type { Job, SourceId } from '../../model/types';
-import type { HttpClient } from '../http';
+import type { HttpClient, HttpOptions } from '../http';
 
 export interface SearchQuery {
   /** Search phrases, most relevant first (titles, then top skills). Boards with keyword search use the first few. */
   readonly terms: readonly string[];
+  /** Where to look, most wanted first, for boards that search one country at a time. */
+  readonly places?: readonly { readonly countryCode?: string; readonly city?: string; readonly remote: boolean }[];
 }
 
 export interface SourceInfo {
@@ -20,6 +22,8 @@ export interface SourceInfo {
   readonly description: string;
   /** How long a response may be reused, in milliseconds. */
   readonly cacheMs: number;
+  /** Can only be asked through the app's server; 'key': and only when that has a key for it. */
+  readonly needs?: 'server' | 'key';
 }
 
 export interface JobSource {
@@ -31,8 +35,13 @@ export interface JobSource {
 }
 
 /** Fetches every URL of the query and parses the responses. */
-export async function fetchJobs(source: JobSource, query: SearchQuery, http: HttpClient): Promise<Job[]> {
-  const bodies = await Promise.all(source.urls(query).map((url) => http(url)));
+export async function fetchJobs(
+  source: JobSource,
+  query: SearchQuery,
+  http: HttpClient,
+  options?: HttpOptions,
+): Promise<Job[]> {
+  const bodies = await Promise.all(source.urls(query).map((url) => http(url, options)));
   return bodies.flatMap((body) => source.parse(body));
 }
 

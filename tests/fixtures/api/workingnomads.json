@@ -1,0 +1,32 @@
+[
+  {
+    "url": "https://www.workingnomads.com/job/go/9000001/",
+    "title": "Test Automation Engineer",
+    "description": "<p>Build UI tests with Playwright and Java.</p>",
+    "company_name": "Quiet Harbor",
+    "category_name": "Development",
+    "tags": "playwright,java, ci",
+    "location": "Europe, India",
+    "pub_date": "2026-12-20T10:00:00-05:00"
+  },
+  {
+    "url": "https://www.workingnomads.com/job/go/9000002/",
+    "title": "Copy Editor",
+    "description": "<p>Edit articles.</p>",
+    "company_name": "Slow Press",
+    "category_name": "Writing",
+    "tags": "",
+    "location": "",
+    "pub_date": "2026-12-19T10:00:00-05:00"
+  },
+  {
+    "url": "https://www.workingnomads.com/job/go/9000003/",
+    "title": "Payroll Clerk",
+    "description": "<p>Run payroll for 40 people.</p>",
+    "company_name": "Reed & Rowe",
+    "category_name": "Finance",
+    "tags": "payroll",
+    "location": "USA",
+    "pub_date": "2026-12-18T10:00:00-05:00"
+  }
+]

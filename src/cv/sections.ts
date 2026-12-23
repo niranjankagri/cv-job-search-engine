@@ -8,25 +8,35 @@
 import { languageMatcher } from '../knowledge';
 
 export type SectionKind =
-  | 'header'
-  | 'summary'
-  | 'experience'
-  | 'education'
-  | 'skills'
-  | 'languages'
-  | 'certifications'
-  | 'projects'
-  | 'other';
+  'header' | 'summary' | 'experience' | 'education' | 'skills' | 'languages' | 'certifications' | 'projects' | 'other';
 
 const HEADINGS: ReadonlyArray<[SectionKind, RegExp]> = [
-  ['summary', /^(professional |career )?(summary|profile|about( me)?|objective|personal statement|overview|introduction|kurzprofil|profil)$/],
-  ['experience', /^(professional |work |relevant |employment |career )?(experience|history|employment|work history|employment history|career history|positions held|berufserfahrung|experiencia|expérience)$/],
-  ['education', /^(education|academic background|qualifications|education and training|education & training|ausbildung|studium|formación|formation)$/],
-  ['skills', /^((key|core|technical|professional|hard|soft|it|computer)\s+)?(skills|competencies|competences|expertise|skill set|skills & tools|skills and tools|tools|technologies|tech stack|kenntnisse|fähigkeiten|habilidades|compétences)( (&|and) (tools|technologies|competencies))?$/],
+  [
+    'summary',
+    /^(professional |career )?(summary|profile|about( me)?|objective|personal statement|overview|introduction|kurzprofil|profil)$/,
+  ],
+  [
+    'experience',
+    /^(professional |work |relevant |employment |career )?(experience|history|employment|work history|employment history|career history|positions held|berufserfahrung|experiencia|expérience)$/,
+  ],
+  [
+    'education',
+    /^(education|academic background|qualifications|education and training|education & training|ausbildung|studium|formación|formation)$/,
+  ],
+  [
+    'skills',
+    /^((key|core|technical|professional|hard|soft|it|computer)\s+)?(skills|competencies|competences|expertise|skill set|skills & tools|skills and tools|tools|technologies|tech stack|kenntnisse|fähigkeiten|habilidades|compétences)( (&|and) (tools|technologies|competencies))?$/,
+  ],
   ['languages', /^(languages?|language skills|sprachen|sprachkenntnisse|idiomas|langues)$/],
-  ['certifications', /^(certifications?|certificates|licen[cs]es?( (&|and) certifications)?|courses|training|zertifikate)$/],
+  [
+    'certifications',
+    /^(certifications?|certificates|licen[cs]es?( (&|and) certifications)?|courses|training|zertifikate)$/,
+  ],
   ['projects', /^((personal|selected|key) )?projects$/],
-  ['other', /^(interests|hobbies|references|volunteer(ing)?( experience)?|awards|publications|achievements|additional information)$/],
+  [
+    'other',
+    /^(interests|hobbies|references|volunteer(ing)?( experience)?|awards|publications|achievements|additional information)$/,
+  ],
 ];
 
 export interface Section {

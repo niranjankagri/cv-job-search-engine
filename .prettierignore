@@ -1,0 +1,14 @@
+# Generated, recorded or hand-aligned: the dictionaries read better as dense lists.
+dist/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+README.md
+tests/fixtures/
+public/
+src/knowledge/skills.ts
+src/knowledge/titles.ts
+src/knowledge/places.ts
+src/knowledge/languages.ts
+src/knowledge/term-matcher.ts

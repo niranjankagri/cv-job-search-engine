@@ -14,7 +14,10 @@ const pdf = await PDFDocument.create();
 const font = await pdf.embedFont(StandardFonts.Helvetica);
 let page = pdf.addPage([595, 842]);
 let y = 800;
-const wrap = (text) => (text.length <= 95 ? [text] : [text.slice(0, text.lastIndexOf(' ', 95)), ...wrap(text.slice(text.lastIndexOf(' ', 95) + 1))]);
+const wrap = (text) =>
+  text.length <= 95
+    ? [text]
+    : [text.slice(0, text.lastIndexOf(' ', 95)), ...wrap(text.slice(text.lastIndexOf(' ', 95) + 1))];
 for (const line of lines.flatMap((l) => (l ? wrap(l) : ['']))) {
   if (y < 50) {
     page = pdf.addPage([595, 842]);

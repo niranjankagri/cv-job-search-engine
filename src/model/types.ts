@@ -2,8 +2,13 @@
  * The data the whole app passes around. Kept as plain, JSON-safe objects so a profile and saved jobs can go into
  * localStorage as they are.
  */
+import type { Confidence, ConfidenceField } from '../cv/cv-details';
 import type { LanguageLevel } from '../knowledge/languages';
 import type { Level } from '../knowledge/titles';
+import type { Eligibility } from '../match/eligibility';
+import type { ArrangementKind } from '../match/arrangement';
+import type { EmploymentType } from '../match/employment';
+import type { JobFeatures } from '../match/job-features';
 
 /** Where a skill in the profile came from: shown in the profile editor so the user knows what to check. */
 export type SkillSource = 'dictionary' | 'cv-skills-section' | 'user';
@@ -13,6 +18,8 @@ export interface ProfileSkill {
   /** Core skills (named more than once, or in the CV's skills section or headline) count more in the match. */
   readonly core: boolean;
   readonly source: SkillSource;
+  /** Used in the current job (true) or only in earlier ones (false); undefined when the CV does not tell. */
+  readonly current?: boolean;
 }
 
 export interface ProfileLanguage {
@@ -24,8 +31,30 @@ export interface ProfileLanguage {
 export interface WorkPreference {
   readonly remote: boolean;
   readonly onsite: boolean;
-  /** Open to on-site jobs in other countries. */
+  /** Open to on-site and hybrid jobs in other countries, whatever `onsite` says about the home country. */
   readonly relocate: boolean;
+  /**
+   * Everything below was added in version 2 and is optional, so profiles stored by version 1 stay valid. Not set
+   * means "no preference".
+   */
+  readonly hybrid?: boolean;
+  /** Remote jobs open to everyone, and remote jobs limited to a place that includes the home country. */
+  readonly remoteWorldwide?: boolean;
+  readonly remoteFromHome?: boolean;
+  /** Where the person wants to go (ISO codes and city names). Empty: anywhere. */
+  readonly targetCountries?: readonly string[];
+  readonly targetCities?: readonly string[];
+  readonly needsVisa?: boolean;
+  readonly wantsRelocationHelp?: boolean;
+  /** Countries, besides the home country, where the person may already work. */
+  readonly authorizedCountries?: readonly string[];
+  /** Only jobs that can be done in English. */
+  readonly englishOnly?: boolean;
+  /** Hours from UTC the person can work in, e.g. { from: 0, to: 3 }. */
+  readonly timeZones?: { readonly from: number; readonly to: number };
+  readonly employment?: readonly EmploymentType[];
+  readonly noticeWeeks?: number;
+  readonly salary?: { readonly min: number; readonly currency: string };
 }
 
 /** What the engine knows about the person: built from the CV, then edited by the user. */
@@ -44,9 +73,41 @@ export interface Profile {
   readonly preference: WorkPreference;
   /** Postings that contain any of these words are hidden (e.g. "unpaid", "commission only"). */
   readonly excludeWords: readonly string[];
+  /** Since version 2. Undefined when the CV gives no hint either way. */
+  readonly industries?: readonly string[];
+  readonly leadership?: boolean;
+  /** Years in jobs of the main profession, when it differs from all years. */
+  readonly relevantYears?: number;
+  /** How sure the reader is of each part, for the profile editor. A part that the user edited is not listed. */
+  readonly confidence?: Partial<Readonly<Record<ConfidenceField, Confidence>>>;
 }
 
-export type SourceId = 'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';
+/** The job boards that are searched for everyone. */
+export type BoardId =
+  | 'remotive'
+  | 'remoteok'
+  | 'jobicy'
+  | 'remotejobs'
+  | 'weworkremotely'
+  | 'arbeitnow'
+  | 'arbeitnow-uk'
+  | 'platsbanken'
+  | 'himalayas'
+  | 'workingnomads'
+  | 'adzuna';
+
+/** Hiring systems that host the career pages of single companies. */
+export type CompanyPlatform =
+  'greenhouse' | 'ashby' | 'lever' | 'recruitee' | 'workable' | 'smartrecruiters' | 'workday';
+
+/** A company whose career page the user added, e.g. { platform: 'greenhouse', company: 'gitlab' }. */
+export interface CompanyBoard {
+  readonly platform: CompanyPlatform;
+  readonly company: string;
+}
+
+/** "manual": a job the user typed in. */
+export type SourceId = BoardId | CompanyPlatform | 'manual';
 
 /** One posting, the same shape whichever job board it came from. */
 export interface Job {
@@ -60,6 +121,8 @@ export interface Job {
   /** Location as the board writes it ("Berlin", "USA only", "Worldwide"). */
   readonly location: string;
   readonly remote: boolean;
+  /** Set when the board itself tells hybrid, on-site and remote apart. */
+  readonly arrangement?: ArrangementKind;
   /** Plain text, tags and HTML removed. */
   readonly description: string;
   readonly tags: readonly string[];
@@ -69,6 +132,11 @@ export interface Job {
   readonly jobType?: string;
   /** Country the board is about when the location does not say (Arbeitnow lists jobs in Germany). */
   readonly countryHint?: string;
+  /** Last day to apply, when the board gives one. */
+  readonly expiresAt?: string;
+  readonly logo?: string;
+  /** The same vacancy on other boards. */
+  readonly alternates?: readonly { readonly source: SourceId; readonly url: string }[];
 }
 
 /** One line of the explanation under a job: why it scored as it did. */
@@ -87,6 +155,16 @@ export interface RuleResult {
   readonly blocked?: boolean;
   /** The posting contains a word the person excluded: it is not shown at all. */
   readonly excluded?: boolean;
+  /** One side says nothing about this aspect: it is left out of the score instead of counting as zero. */
+  readonly notRated?: boolean;
+  /** The total score may not be higher than this, with the reason for it. */
+  readonly cap?: { readonly max: number; readonly reason: string };
+}
+
+/** How many of the skills a posting asks for the person has. */
+export interface Coverage {
+  readonly have: number;
+  readonly total: number;
 }
 
 export type Verdict = 'strong' | 'good' | 'partial' | 'weak';
@@ -102,4 +180,12 @@ export interface ScoredJob {
   readonly missingSkills: readonly string[];
   readonly reasons: readonly Reason[];
   readonly breakdown: readonly RuleResult[];
+  /** Can the person take the job? Separate from the score, which says how well it fits. */
+  readonly eligibility: Eligibility;
+  readonly mandatory: Coverage;
+  readonly preferred: Coverage;
+  readonly missingMandatory: readonly string[];
+  readonly missingPreferred: readonly string[];
+  /** What was read from the posting: used by filters, statistics and the match details. */
+  readonly features: JobFeatures;
 }

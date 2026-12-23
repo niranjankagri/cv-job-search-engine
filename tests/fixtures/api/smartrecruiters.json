@@ -1,0 +1,46 @@
+{
+  "content": [
+    {
+      "id": "744000000000001",
+      "name": "Test Engineer (f/m/d)",
+      "company": {
+        "name": "Brandt Tools",
+        "identifier": "BrandtTools"
+      },
+      "location": {
+        "city": "Łódź",
+        "region": "łódzkie",
+        "country": "pl",
+        "remote": false,
+        "hybrid": true,
+        "fullLocation": "Łódź, łódzkie, Poland"
+      },
+      "releasedDate": "2026-12-18T09:00:00.000Z",
+      "postingUrl": "https://jobs.smartrecruiters.com/BrandtTools/744000000000001-test-engineer",
+      "jobAd": {
+        "sections": {
+          "companyDescription": {
+            "title": "Company",
+            "text": "<p>We make tools.</p>"
+          },
+          "jobDescription": {
+            "title": "Job",
+            "text": "<p>Test embedded software.</p>"
+          },
+          "qualifications": {
+            "title": "Qualifications",
+            "text": "<ul><li>3+ years in testing</li></ul>"
+          }
+        }
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "function": {
+        "id": "it",
+        "label": "Information Technology"
+      }
+    }
+  ]
+}

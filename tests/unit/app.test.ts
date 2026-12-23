@@ -51,7 +51,8 @@ describe('controller: CV -> profile -> jobs', () => {
     const { controller } = setup();
     await controller.readSample('marketing-manager');
     await controller.findJobs();
-    const german = () => controller.store.get().results.find((r) => r.job.title === 'Digital Marketing Manager (m/w/d)');
+    const german = () =>
+      controller.store.get().results.find((r) => r.job.title === 'Digital Marketing Manager (m/w/d)');
     const before = german();
     expect(before?.reasons[0]).toEqual({ kind: 'warning', text: 'The posting is written in German' });
 
@@ -74,7 +75,7 @@ describe('controller: CV -> profile -> jobs', () => {
     await controller.findJobs();
     const state = controller.store.get();
     expect(state.status).toEqual({ kind: 'idle', message: 'Jobicy did not answer; showing the other boards.' });
-    expect(state.results.length).toBe(18);
+    expect(state.results.length).toBe(21);
   });
 
   it('error status when every board fails', async () => {
@@ -175,7 +176,7 @@ describe('saved jobs, filters, storage', () => {
     expect(titles(controller.store.get())).not.toContain('Content Marketing Manager');
   });
 
-  it('"Forget everything" removes profile, saved jobs, board choice and cache', async () => {
+  it('forgetting everything removes profile, saved jobs, board choice and cache', async () => {
     const { controller, store } = setup();
     await controller.readSample('nurse');
     await controller.findJobs();
@@ -199,10 +200,12 @@ describe('saved jobs, filters, storage', () => {
     expect(storage.loadSources()).toEqual(SOURCE_IDS);
   });
 
-  it('cannot go to the profile or jobs step without a profile', () => {
+  it('every page can be opened without a profile, and a search then does nothing', () => {
     const { controller } = setup();
     controller.goTo('results');
-    expect(controller.store.get().step).toBe('cv');
+    expect(controller.store.get().step).toBe('results');
+    void controller.findJobs();
+    expect(controller.store.get().search).toBeUndefined();
   });
 
   it('store listeners get the old and new state, and can unsubscribe', () => {
@@ -229,7 +232,10 @@ describe('resume for a job', () => {
     const { controller, store } = await withJobs();
     controller.createResumeForJob(controller.store.get().results[0]!.job);
     const state = controller.store.get();
-    expect(state).toMatchObject({ step: 'resume', resume: { target: { title: 'Senior QA Automation Engineer' }, revision: 1 } });
+    expect(state).toMatchObject({
+      step: 'resume',
+      resume: { target: { title: 'Senior QA Automation Engineer' }, revision: 1 },
+    });
     const stored = Array.from({ length: store.length }, (_, i) => store.getItem(store.key(i) ?? '')).join();
     expect(stored).not.toContain('Northwind');
   });
@@ -249,7 +255,9 @@ describe('resume for a job', () => {
     const state = controller.store.get();
     expect(skills(state)).toContain('Salesforce');
     expect(state.resume?.resume.headline).toBe('Tester');
-    expect(state.profile?.skills.filter((s) => s.name === 'CRM')).toEqual([{ name: 'CRM', core: false, source: 'user' }]);
+    expect(state.profile?.skills.filter((s) => s.name === 'CRM')).toEqual([
+      { name: 'CRM', core: false, source: 'user' },
+    ]);
   });
 
   it('confirming a skill makes a skills section when there is none', () => {
@@ -263,7 +271,10 @@ describe('resume for a job', () => {
   it('needs a description, a profile, and (after a reload) the CV again', async () => {
     const { controller, storage } = await withJobs();
     controller.createResume({ title: ' ', company: '', text: '' });
-    expect(controller.store.get()).toMatchObject({ step: 'results', status: { message: 'Paste the job description first.' } });
+    expect(controller.store.get()).toMatchObject({
+      step: 'results',
+      status: { message: 'Paste the job description first.' },
+    });
     const reloaded = new Controller({ storage, http: fixtureHttp, loadSample: async () => '' });
     reloaded.createResume({ title: 'QA', company: '', text: 'Java' });
     expect(reloaded.store.get()).toMatchObject({ step: 'resume' });
@@ -289,7 +300,10 @@ describe('resume for a job', () => {
   it('a description given before the CV: reading the CV writes the resume, once', () => {
     const { controller } = setup();
     controller.requestResume({ title: '', company: '', text: 'Senior Nurse\nWound care and patient care.' });
-    expect(controller.store.get()).toMatchObject({ step: 'cv', status: { kind: 'idle', message: expect.stringContaining('choose your CV') } });
+    expect(controller.store.get()).toMatchObject({
+      step: 'cv',
+      status: { kind: 'idle', message: expect.stringContaining('choose your CV') },
+    });
     controller.readCv(sampleCv('nurse'));
     expect(controller.store.get()).toMatchObject({ step: 'resume', resume: { target: { title: 'Senior Nurse' } } });
     expect(controller.store.get().pendingTarget).toBeUndefined();
@@ -313,6 +327,9 @@ describe('resume for a job', () => {
     reloaded.createResumeForJob(job);
     expect(reloaded.store.get()).toMatchObject({ step: 'resume', pendingTarget: { title: job.title } });
     reloaded.readCv(sampleCv('software-tester'));
-    expect(reloaded.store.get()).toMatchObject({ step: 'resume', resume: { target: { title: job.title, company: job.company } } });
+    expect(reloaded.store.get()).toMatchObject({
+      step: 'resume',
+      resume: { target: { title: job.title, company: job.company } },
+    });
   });
 });

@@ -17,7 +17,12 @@ import { aProfile } from '../builders/profile-builder';
 
 /** Runs one rule for one job and profile. */
 const run = (rule: ScoringRule, job: Job, profile: Profile) =>
-  rule.evaluate({ job, features: jobFeatures(job), index: indexProfile(profile, (n) => skillField(n) !== undefined), now: TODAY });
+  rule.evaluate({
+    job,
+    features: jobFeatures(job),
+    index: indexProfile(profile, (n) => skillField(n) !== undefined),
+    now: TODAY,
+  });
 
 const GERMAN_POSTING =
   'Wir suchen eine engagierte Person für unser Team in Hamburg. Du bist für die Planung und die Umsetzung von ' +
@@ -34,7 +39,8 @@ describe('place', () => {
     expect(parsePlace('Americas').regions).toEqual(new Set(['north-america', 'latin-america']));
     expect(parsePlace('Worldwide').anywhere).toBe(true);
     expect(parsePlace('Mars Base One').unknown).toBe(true);
-    for (const us of ['Centennial, CO', 'Field - New Jersey']) expect(parsePlace(us).countries).toEqual(new Set(['US']));
+    for (const us of ['Centennial, CO', 'Field - New Jersey'])
+      expect(parsePlace(us).countries).toEqual(new Set(['US']));
     expect(parsePlace('Vancouver, Canada').countries).toEqual(new Set(['CA']));
     expect(parsePlace('Pune, IN').countries).toEqual(new Set(['IN']));
   });
@@ -116,7 +122,9 @@ describe('skill rule', () => {
   });
 
   it('zero points with a clear reason when nothing matches', () => {
-    expect(run(rule, aJob().describedAs('Welding and HVAC').build(), aProfile().withSkills('Java').build())).toMatchObject({
+    expect(
+      run(rule, aJob().describedAs('Welding and HVAC').build(), aProfile().withSkills('Java').build()),
+    ).toMatchObject({
       points: 0,
       reasons: [{ kind: 'minus', text: 'None of your skills is named. It asks for Welding, HVAC' }],
     });
@@ -219,12 +227,19 @@ describe('language rule', () => {
     const profile = aProfile().speaking('German', 'A2').build();
     expect(run(rule, aJob().describedAs(GERMAN_POSTING).build(), profile).points).toBe(-15);
     expect(run(rule, aJob().describedAs('Fluent German required.').build(), profile).points).toBe(-10);
-    expect(run(rule, aJob().describedAs(`${GERMAN_POSTING} Fluent French required.`).build(), profile).points).toBe(-20);
+    expect(run(rule, aJob().describedAs(`${GERMAN_POSTING} Fluent French required.`).build(), profile).points).toBe(
+      -20,
+    );
   });
 
   it('no deduction for B2+ or a language without a level, and English is assumed', () => {
-    expect(run(rule, aJob().describedAs('Fluent German required.').build(), aProfile().speaking('German', 'B2').build()).points).toBe(0);
-    expect(run(rule, aJob().describedAs('Fluent German required.').build(), aProfile().speaking('German').build()).points).toBe(0);
+    expect(
+      run(rule, aJob().describedAs('Fluent German required.').build(), aProfile().speaking('German', 'B2').build())
+        .points,
+    ).toBe(0);
+    expect(
+      run(rule, aJob().describedAs('Fluent German required.').build(), aProfile().speaking('German').build()).points,
+    ).toBe(0);
     expect(run(rule, aJob().describedAs('Fluent English required.').build(), aProfile().build()).points).toBe(0);
   });
 
@@ -237,7 +252,9 @@ describe('language rule', () => {
 describe('recency and exclude rules', () => {
   it('newer postings get more points', () => {
     const points = (iso?: string) => run(new RecencyRule(), aJob().postedOn(iso).build(), aProfile().build()).points;
-    expect([points('2026-12-21T00:00:00Z'), points('2026-12-16T00:00:00Z'), points('2026-12-10T00:00:00Z')]).toEqual([5, 4, 3]);
+    expect([points('2026-12-21T00:00:00Z'), points('2026-12-16T00:00:00Z'), points('2026-12-10T00:00:00Z')]).toEqual([
+      5, 4, 3,
+    ]);
     expect([points('2026-11-30T00:00:00Z'), points('2026-10-01T00:00:00Z'), points(undefined)]).toEqual([2, 1, 2]);
     expect(ageInDays('not a date', TODAY)).toBeUndefined();
   });
@@ -245,7 +262,9 @@ describe('recency and exclude rules', () => {
   it('excludes postings with an excluded word (whole words, any case)', () => {
     const profile = aProfile().excluding('night shift', 'unpaid').build();
     expect(run(new ExcludeRule(), aJob().describedAs('Some Night Shift work').build(), profile).excluded).toBe(true);
-    expect(run(new ExcludeRule(), aJob().describedAs('Fully paid, unpaidable').build(), profile).excluded).toBeUndefined();
+    expect(
+      run(new ExcludeRule(), aJob().describedAs('Fully paid, unpaidable').build(), profile).excluded,
+    ).toBeUndefined();
   });
 });
 
@@ -259,8 +278,16 @@ describe('scorer', () => {
     .build();
 
   it('ranks a fitting job above a poor one and explains the score', () => {
-    const good = aJob().titled('Senior QA Engineer').describedAs('Selenium, Java, TestNG, SQL').remoteFor('Worldwide').build();
-    const poor = aJob().titled('Sales Manager').describedAs('Salesforce and negotiation').remoteFor('Worldwide').build();
+    const good = aJob()
+      .titled('Senior QA Engineer')
+      .describedAs('Selenium, Java, TestNG, SQL')
+      .remoteFor('Worldwide')
+      .build();
+    const poor = aJob()
+      .titled('Sales Manager')
+      .describedAs('Salesforce and negotiation')
+      .remoteFor('Worldwide')
+      .build();
     const [first, second] = scorer.scoreAll([poor, good], tester);
     expect(first?.job).toBe(good);
     expect(first?.score).toBeGreaterThanOrEqual(90);
@@ -289,7 +316,10 @@ describe('scorer', () => {
 
   it('lists warnings first in the reasons', () => {
     const job = aJob().titled('QA Engineer').describedAs('Selenium. Fluent Dutch required.').build();
-    expect(scorer.scoreAll([job], tester)[0]?.reasons[0]).toEqual({ kind: 'warning', text: 'Asks for Dutch, not at B2+ in your profile' });
+    expect(scorer.scoreAll([job], tester)[0]?.reasons[0]).toEqual({
+      kind: 'warning',
+      text: 'Asks for Dutch, not at B2+ in your profile',
+    });
   });
 
   it('scores with any set of rules', () => {
@@ -318,8 +348,10 @@ describe('a place named in the title', () => {
     ['Registered Nurse (US)', 'United States'],
   ])('%s -> %s', (title, place) => expect(describePlace(placeOfTitle(title)!)).toBe(place));
 
-  it.each(['Marketing Advisor - UK Market', 'Global Payroll Lead', 'QA Engineer (m/f/d)', 'Nurse - Remote'])('%s names no limit', (title) =>
-    expect(placeOfTitle(title)).toBeUndefined());
+  it.each(['Marketing Advisor - UK Market', 'Global Payroll Lead', 'QA Engineer (m/f/d)', 'Nurse - Remote'])(
+    '%s names no limit',
+    (title) => expect(placeOfTitle(title)).toBeUndefined(),
+  );
 
   it('closes a remote job filed under "Anywhere", and leaves a stated location alone', () => {
     const profile = aProfile().livingIn('IN').build();

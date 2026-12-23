@@ -1,0 +1,40 @@
+/* Colours are named by use, each with its light and dark value; the page's theme (data-theme) or the system chooses. */
+:root {
+  --ink: light-dark(#17212b, #e6ebf1);
+  --muted: light-dark(#54606d, #a6b1be);
+  --line: light-dark(#dbe1e8, #2f3a47);
+  --field-line: light-dark(#8d98a5, #748191);
+  --bg: light-dark(#f3f6fa, #10161d);
+  --card: light-dark(#ffffff, #19212b);
+  --soft: light-dark(#f3f6fa, #131a22);
+  --brand: light-dark(#1d4f91, #8ab8f5);
+  --brand-hover: light-dark(#163e73, #a9cbf8);
+  --brand-ink: light-dark(#ffffff, #0d1b2c);
+  --accent-soft: light-dark(#e8f0fb, #1f3048);
+  --strong: light-dark(#177245, #5fd098);
+  --good: light-dark(#3b7a2a, #93cf7c);
+  --partial: light-dark(#8a5c00, #e5b454);
+  --weak: light-dark(#5b6673, #a6b1be);
+  --warn: light-dark(#a13d1d, #f29b7c);
+  --have-bg: light-dark(#e2f4e9, #173a29);
+  --have-ink: light-dark(#165c39, #a4e6c2);
+  --lack-bg: light-dark(#fbe9e4, #43241b);
+  --lack-ink: light-dark(#8a2f14, #f6bba6);
+  --note-bg: light-dark(#fff4e0, #3a2d14);
+  --note-ink: light-dark(#704500, #f3d08c);
+  --note-line: light-dark(#f0c27a, #7a5b1f);
+  --focus: light-dark(#c26a00, #ffb454);
+  --chart: light-dark(#1d4f91, #6da7ec);
+  --track: light-dark(#e6ebf1, #28323e);
+  --backdrop: rgb(10 16 23 / 55%);
+  --shadow:
+    0 1px 2px light-dark(rgb(23 33 43 / 7%), transparent), 0 6px 20px light-dark(rgb(23 33 43 / 6%), transparent);
+  --radius: 14px;
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

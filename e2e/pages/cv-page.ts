@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 
-/** Page object for step 1: choosing, pasting or sampling a CV. */
+/** Page object for the start page: choosing, pasting or sampling a CV. */
 export class CvPage {
   readonly root: Locator;
   readonly fileInput: Locator;
@@ -18,8 +18,10 @@ export class CvPage {
     await this.page.goto('./');
   }
 
+  /** Ends when the sample was read: the app then opens the next page by itself. */
   async useSample(id: 'software-tester' | 'nurse' | 'marketing-manager'): Promise<void> {
     await this.root.locator(`[data-sample="${id}"]`).click();
+    await this.root.waitFor({ state: 'detached' });
   }
 
   async upload(path: string): Promise<void> {

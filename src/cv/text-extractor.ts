@@ -32,7 +32,11 @@ export function readerFor(fileName: string): Reader {
   return reader;
 }
 
-export async function extractText(file: { name: string; size: number; arrayBuffer(): Promise<ArrayBuffer> }): Promise<string> {
+export async function extractText(file: {
+  name: string;
+  size: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}): Promise<string> {
   if (file.size > MAX_FILE_BYTES) throw new Error(`"${file.name}" is larger than 10 MB`);
   const reader = readerFor(file.name);
   const result = (await reader(new Uint8Array(await file.arrayBuffer()))).trim();

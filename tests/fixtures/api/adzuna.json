@@ -1,0 +1,66 @@
+{
+  "country": "de",
+  "results": [
+    {
+      "id": "700001",
+      "title": "<strong>QA</strong> Engineer (m/w/d)",
+      "description": "Automatisierte Tests mit Playwright und Java. Sie arbeiten im Team ...",
+      "redirect_url": "https://www.adzuna.de/land/ad/700001",
+      "created": "2026-12-21T08:00:00Z",
+      "company": {
+        "display_name": "Isar Pumpen GmbH"
+      },
+      "location": {
+        "display_name": "München, Bayern",
+        "area": [
+          "Deutschland",
+          "Bayern",
+          "München"
+        ]
+      },
+      "category": {
+        "label": "IT-Stellen",
+        "tag": "it-jobs"
+      },
+      "salary_min": 55000,
+      "salary_max": 65000,
+      "salary_is_predicted": "0",
+      "contract_time": "full_time",
+      "contract_type": "permanent"
+    },
+    {
+      "id": "700002",
+      "title": "Testmanager remote",
+      "description": "Leitung der Tests.",
+      "redirect_url": "https://www.adzuna.de/land/ad/700002",
+      "created": "2026-12-20T08:00:00Z",
+      "company": {},
+      "location": {
+        "display_name": "Deutschland",
+        "area": [
+          "Deutschland"
+        ]
+      },
+      "salary_min": 61234.5,
+      "salary_max": 61234.5,
+      "salary_is_predicted": "1"
+    },
+    {
+      "id": "700003",
+      "title": "Buchhalter",
+      "description": "Kontenabstimmung und Monatsabschluss.",
+      "redirect_url": "https://www.adzuna.de/land/ad/700003",
+      "created": "2026-12-19T08:00:00Z",
+      "company": {
+        "display_name": "Elbe Handel"
+      },
+      "location": {
+        "display_name": "Hamburg",
+        "area": [
+          "Deutschland",
+          "Hamburg"
+        ]
+      }
+    }
+  ]
+}

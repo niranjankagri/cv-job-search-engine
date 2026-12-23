@@ -35,6 +35,7 @@ export class RemotiveSource implements JobSource {
       const date = str(item, 'publication_date');
       const postedAt = isoDate(date && !/[zZ]|[+-]\d\d:?\d\d$/.test(date) ? `${date}Z` : date);
       const salary = str(item, 'salary');
+      const logo = str(item, 'company_logo');
       const jobType = str(item, 'job_type').replace(/_/g, ' ');
       return [
         {
@@ -50,6 +51,7 @@ export class RemotiveSource implements JobSource {
           ...(postedAt ? { postedAt } : {}),
           ...(salary ? { salary } : {}),
           ...(jobType ? { jobType } : {}),
+          ...(logo ? { logo } : {}),
         },
       ];
     });

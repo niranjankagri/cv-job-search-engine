@@ -14,7 +14,8 @@ describe('docx', () => {
   });
 
   it('turns paragraphs, tabs and breaks into text and decodes entities', () => {
-    const xml = '<w:p><w:r><w:t>A &amp; B</w:t><w:tab/><w:t>C</w:t><w:br/><w:t>D</w:t></w:r></w:p><w:p><w:r><w:t>E</w:t></w:r></w:p>';
+    const xml =
+      '<w:p><w:r><w:t>A &amp; B</w:t><w:tab/><w:t>C</w:t><w:br/><w:t>D</w:t></w:r></w:p><w:p><w:r><w:t>E</w:t></w:r></w:p>';
     expect(documentXmlToText(xml)).toBe('A & B\tC\nD\nE');
   });
 
@@ -27,9 +28,9 @@ describe('docx', () => {
 describe('pdf text layout', () => {
   it('starts a new line when the text moves down, and at end-of-line markers', () => {
     const piece = (str: string, y: number, hasEOL = false) => ({ str, transform: [1, 0, 0, 1, 0, y], hasEOL });
-    expect(piecesToLines([piece('Sam ', 800), piece('Okafor', 800), piece('Skills', 770, true), piece('SEO', 750)])).toBe(
-      'Sam Okafor\nSkills\nSEO',
-    );
+    expect(
+      piecesToLines([piece('Sam ', 800), piece('Okafor', 800), piece('Skills', 770, true), piece('SEO', 750)]),
+    ).toBe('Sam Okafor\nSkills\nSEO');
   });
 });
 

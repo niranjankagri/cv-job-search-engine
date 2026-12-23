@@ -1,0 +1,41 @@
+/* "Print or save as PDF" prints the resume alone. */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+  body {
+    background: #fff;
+  }
+  header,
+  .skip,
+  .no-print {
+    display: none !important;
+  }
+  .app,
+  .content,
+  .step,
+  .resume-layout,
+  .resume-paper {
+    display: block;
+    max-width: none;
+    margin: 0 !important;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+  }
+  .resume-paper {
+    font-size: calc(var(--text-size) * 1pt);
+  }
+  .resume-paper h4,
+  .resume-paper .entry,
+  .resume-paper .detail {
+    break-after: avoid;
+  }
+  .resume-paper li {
+    break-inside: avoid;
+  }
+}

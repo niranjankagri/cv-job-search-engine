@@ -1,0 +1,24 @@
+{
+  "offers": [
+    {
+      "guid": "r1",
+      "title": "Nurse",
+      "company_name": "Clinic Noord",
+      "careers_url": "https://clinicnoord.recruitee.com/o/nurse",
+      "location": "Utrecht",
+      "country_code": "NL",
+      "remote": false,
+      "hybrid": false,
+      "published_at": "2026-12-15 08:00:00 UTC",
+      "description": "<p>Patient care.</p>",
+      "requirements": "<ul><li>BIG registration</li></ul>",
+      "department": "Ward",
+      "salary": {
+        "min": 3000,
+        "max": 3800,
+        "period": "month",
+        "currency": "EUR"
+      }
+    }
+  ]
+}

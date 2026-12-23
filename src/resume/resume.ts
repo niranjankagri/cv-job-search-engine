@@ -18,6 +18,8 @@ export interface ResumeSection {
   readonly kind: SectionKind;
   readonly heading: string;
   readonly lines: readonly ResumeLine[];
+  /** Kept in the editor, left out of the document. */
+  readonly hidden?: boolean;
 }
 
 export interface Resume {
@@ -28,9 +30,9 @@ export interface Resume {
   readonly sections: readonly ResumeSection[];
 }
 
-/** Sections that have something in them: an emptied section disappears from the document, heading included. */
+/** Sections that are shown and have something in them: an emptied section disappears from the document, heading included. */
 export const filledSections = (resume: Resume): readonly ResumeSection[] =>
-  resume.sections.filter((section) => section.lines.some((line) => line.text.trim()));
+  resume.sections.filter((section) => !section.hidden && section.lines.some((line) => line.text.trim()));
 
 /** The lines of a section the way the editor and the .txt export show them: bullets start with "- ". */
 export const linesToText = (lines: readonly ResumeLine[]): string =>

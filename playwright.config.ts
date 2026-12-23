@@ -15,10 +15,13 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    // The main paths once more in the other browser engines.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grep: /@browsers/ },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@browsers/ },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, grep: /@mobile/ },
   ],
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: 'npm run build && npm run build:server && npm run preview',
     url: 'http://localhost:5180',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

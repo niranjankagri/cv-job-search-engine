@@ -1,8 +1,8 @@
 {
   "name": "cv-job-search-engine",
-  "version": "1.2.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Job search that starts from your CV: reads it in the browser, builds a profile, searches free job boards and ranks every job with reasons and writes a resume for the one you choose.",
+  "description": "Job search workspace that runs in the browser: reads a CV, ranks jobs from free boards with reasons, writes resumes and cover letters, tracks applications and prepares interviews.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -11,9 +11,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:server": "vite build --ssr server/main.ts --outDir dist-server",
+    "start": "node dist-server/main.js",
     "preview": "vite preview --port 5180 --strictPort",
     "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
@@ -21,6 +26,9 @@
     "fixtures": "node scripts/make-cv-fixtures.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@pdf-lib/fontkit": "1.1.1",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
@@ -30,8 +38,9 @@
     "@types/node": "24.19.5",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
+    "fake-indexeddb": "6.2.9",
     "globals": "17.15.1",
-    "pdf-lib": "1.17.1",
+    "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",
     "vite": "8.4.5",

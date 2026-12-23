@@ -1,13 +1,17 @@
 /**
- * Place (10 of 100) and whether the person can take the job at all.
+ * Place (10 of 100) and whether the place rules the job out.
  *
- * Remote jobs: who the posting accepts ("Worldwide", "Europe", "USA only") against where the person lives.
- * A remote job closed to the person's country is "blocked": shown only when the user asks for it, with the reason.
- * On-site and hybrid jobs: same city 10, same country 8, another country 4 when the person would relocate,
- * otherwise blocked. Preferences: "remote only" blocks on-site jobs, "on-site only" gives remote jobs 3 points.
+ * Remote jobs: who the posting accepts ("Worldwide", "Europe", "USA only") against where the person lives. One that is
+ * closed to the person's country is blocked, unless it is limited to a country the person wants to move to.
+ * On-site and hybrid jobs at home: same city 10, same country 8, when the person wants them (`onsite`, `hybrid`).
+ * On-site and hybrid jobs abroad depend on `relocate` alone, not on the wish for an office at home: a target city 10,
+ * a target country 9, any country when no target is chosen 4, otherwise blocked.
+ * "Hybrid" is never treated as remote (match/arrangement.ts).
  */
 import { countryByCode } from '../../knowledge/places';
 import type { Reason, RuleResult } from '../../model/types';
+import { ARRANGEMENT_LABEL } from '../arrangement';
+import { countriesOf } from '../eligibility';
 import { describePlace, placeIncludes } from '../place';
 import type { RuleContext, ScoringRule } from './rule';
 
@@ -15,46 +19,73 @@ export class LocationRule implements ScoringRule {
   readonly name = 'place';
   readonly max = 10;
 
-  evaluate({ job, features, index }: RuleContext): RuleResult {
-    const { countryCode, city, preference } = index.profile;
-    const place = features.place;
-    const result = (points: number, reason: Reason, blocked = false): RuleResult => ({
-      rule: this.name,
-      points,
-      max: this.max,
-      reasons: [reason],
-      ...(blocked ? { blocked } : {}),
-    });
+  evaluate(context: RuleContext): RuleResult {
+    return context.features.arrangement.kind === 'remote' ? this.remote(context) : this.atPlace(context);
+  }
+
+  private result(points: number, kind: Reason['kind'], text: string, blocked = false): RuleResult {
+    return { rule: this.name, points, max: this.max, reasons: [{ kind, text }], ...(blocked ? { blocked } : {}) };
+  }
+
+  private remote({ job, features: { place }, index }: RuleContext): RuleResult {
+    const { countryCode, preference } = index.profile;
     const home = countryCode ? (countryByCode(countryCode)?.name ?? countryCode) : undefined;
+    if (!preference.remote) return this.result(3, 'info', 'Remote job, you asked for on-site work');
+    if (place.anywhere) {
+      if (preference.remoteWorldwide === false)
+        return this.result(3, 'info', 'Remote worldwide, which you did not ask for');
+      return this.result(10, 'plus', 'Remote, open worldwide');
+    }
+    if (place.unknown || !countryCode) {
+      return this.result(7, 'info', `Remote (${job.location || 'no location limits stated'})`);
+    }
+    if (placeIncludes(place, countryCode)) {
+      if (preference.remoteFromHome === false)
+        return this.result(3, 'info', `Remote from ${home}, which you did not ask for`);
+      return this.result(10, 'plus', `Remote, open to ${home} (${describePlace(place)})`);
+    }
+    const target = preference.relocate && (preference.targetCountries ?? []).find((code) => placeIncludes(place, code));
+    if (target) {
+      return this.result(5, 'info', `Remote within ${describePlace(place)}: open to you once you live there`);
+    }
+    return this.result(0, 'warning', `Remote only for ${describePlace(place)}, you live in ${home}`, true);
+  }
 
-    if (job.remote) {
-      if (!preference.remote) return result(3, { kind: 'info', text: 'Remote job, you asked for on-site work' });
-      if (place.anywhere) return result(10, { kind: 'plus', text: 'Remote, open worldwide' });
-      if (place.unknown || !countryCode) {
-        return result(7, { kind: 'info', text: `Remote (${job.location || 'no location limits stated'})` });
+  private atPlace({ job, features, index }: RuleContext): RuleResult {
+    const { countryCode, city, preference } = index.profile;
+    const { place, arrangement } = features;
+    const label = ARRANGEMENT_LABEL[arrangement.kind];
+    const wanted = arrangement.kind === 'hybrid' ? (preference.hybrid ?? preference.onsite) : preference.onsite;
+    const refused = () => {
+      const asked =
+        !preference.onsite && !preference.hybrid ? 'you asked for remote only' : 'which you did not ask for';
+      return this.result(0, 'warning', `${label} in ${job.location || 'an unknown place'}, ${asked}`, true);
+    };
+    const countries = countriesOf(job, features);
+    if (!countryCode || countries.size === 0) {
+      if (!wanted && !preference.relocate) return refused();
+      return this.result(5, 'info', `${label} in ${job.location || 'a place the posting does not name'}`);
+    }
+    const home = countryByCode(countryCode)?.name ?? countryCode;
+    if (countries.has(countryCode)) {
+      if (!wanted) return refused();
+      if (city && place.city?.toLowerCase() === city.toLowerCase()) {
+        return this.result(10, 'plus', `${label} in your city, ${place.city}`);
       }
-      if (placeIncludes(place, countryCode)) {
-        return result(10, { kind: 'plus', text: `Remote, open to ${home} (${describePlace(place)})` });
-      }
-      return result(0, { kind: 'warning', text: `Remote only for ${describePlace(place)}, you live in ${home}` }, true);
+      return this.result(8, 'plus', `${label} in ${job.location || home}, in your country`);
     }
-
-    if (!preference.onsite) {
-      return result(0, { kind: 'warning', text: `On-site in ${job.location || 'an unknown place'}, you asked for remote only` }, true);
+    if (!preference.relocate) {
+      return wanted ? this.result(0, 'warning', `${label} in ${job.location}, not in ${home}`, true) : refused();
     }
-    const jobCountries = place.countries.size > 0 ? place.countries : new Set(job.countryHint ? [job.countryHint] : []);
-    if (!countryCode || jobCountries.size === 0) {
-      return result(5, { kind: 'info', text: `On-site in ${job.location || 'a place the posting does not name'}` });
+    const cities = (preference.targetCities ?? []).map((name) => name.toLowerCase());
+    if (place.city && cities.includes(place.city.toLowerCase())) {
+      return this.result(10, 'plus', `${label} in ${place.city}, where you want to go`);
     }
-    if (city && place.city && place.city.toLowerCase() === city.toLowerCase()) {
-      return result(10, { kind: 'plus', text: `On-site in your city, ${place.city}` });
+    const targets = preference.targetCountries ?? [];
+    if (targets.length === 0) return this.result(4, 'info', `${label} in ${job.location}: you would relocate`);
+    if (targets.some((code) => countries.has(code))) {
+      return this.result(9, 'plus', `${label} in ${job.location}, a country you want to move to`);
     }
-    if (jobCountries.has(countryCode)) {
-      return result(8, { kind: 'plus', text: `On-site in ${job.location || home}, in your country` });
-    }
-    if (preference.relocate) {
-      return result(4, { kind: 'info', text: `On-site in ${job.location}: you would relocate` });
-    }
-    return result(0, { kind: 'warning', text: `On-site in ${job.location}, not in ${home}` }, true);
+    return this.result(0, 'warning', `${label} in ${job.location}, not one of your target countries`, true);
   }
 }

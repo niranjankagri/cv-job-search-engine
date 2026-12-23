@@ -4,10 +4,36 @@
  * The text is only ever shown with textContent, never as HTML, so nothing from a posting can run in the page.
  */
 const NAMED: Readonly<Record<string, string>> = {
-  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '-', mdash: '-', hellip: '...',
-  rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', bull: '•', euro: '€', pound: '£', copy: '©', reg: '®',
-  trade: '™', auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é',
-  egrave: 'è', agrave: 'à', ccedil: 'ç',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  ndash: '-',
+  mdash: '-',
+  hellip: '...',
+  rsquo: "'",
+  lsquo: "'",
+  ldquo: '"',
+  rdquo: '"',
+  bull: '•',
+  euro: '€',
+  pound: '£',
+  copy: '©',
+  reg: '®',
+  trade: '™',
+  auml: 'ä',
+  ouml: 'ö',
+  uuml: 'ü',
+  Auml: 'Ä',
+  Ouml: 'Ö',
+  Uuml: 'Ü',
+  szlig: 'ß',
+  eacute: 'é',
+  egrave: 'è',
+  agrave: 'à',
+  ccedil: 'ç',
 };
 
 export function decodeEntities(text: string): string {
@@ -33,9 +59,13 @@ export function htmlToText(html: string): string {
     .replace(/<li[^>]*>/gi, '\n• ')
     .replace(/<\/(p|div|ul|ol|h[1-6]|tr|section|article)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
-  return decodeEntities(text)
-    .replace(/[ \t\u00A0]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return (
+    decodeEntities(text)
+      .replace(/[ \t\u00A0]+/g, ' ')
+      // The space that replaced a tag: "<b>Playwright</b>.", but not in "with .NET".
+      .replace(/ ([.,;:!?)])(?=\s|$)/g, '$1')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
 }

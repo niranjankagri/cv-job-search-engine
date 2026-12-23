@@ -28,7 +28,9 @@ export function countryCodeOf(name: string): string | undefined {
 }
 /** City names; the hit's name is "City|CC". */
 export const cityMatcher = (): TermMatcher =>
-  (cities ??= new TermMatcher(Object.entries(CITIES).map(([city, code]) => ({ name: `${city}|${code}`, aliases: [city] }))));
+  (cities ??= new TermMatcher(
+    Object.entries(CITIES).map(([city, code]) => ({ name: `${city}|${code}`, aliases: [city] })),
+  ));
 
 const fieldOf = new Map(SKILLS.map((skill) => [skill.name, skill.field]));
 

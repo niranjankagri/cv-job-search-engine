@@ -1,10 +1,23 @@
 /**
- * One ranked job: score and verdict, the facts, why it scored that way, which skills match and which are missing,
- * the posting's text on demand, and a link to the original posting (applications always go to the board's own page).
+ * One ranked job: how well it fits and whether the person can take it (two different questions), the facts, why it
+ * scored that way, which skills match and which are missing, and what to do with it. Applying always happens on the
+ * original page.
  */
 import { sourceInfo } from '../../jobs/source-factory';
-import type { Reason, ScoredJob } from '../../model/types';
-import { h, timeAgo } from '../dom';
+import { safeUrl } from '../../jobs/valid-job';
+import { ARRANGEMENT_LABEL } from '../../match/arrangement';
+import type { StatementStatus } from '../../match/statements';
+import type { Coverage, Reason, RuleResult, ScoredJob } from '../../model/types';
+import {
+  APPLICATION_STATUSES,
+  earlierApplications,
+  STATUS_LABEL,
+  type Application,
+  type Applications,
+  type ApplicationStatus,
+} from '../../tracker/application';
+import { dateText, h, timeAgo, type Child } from '../dom';
+import { button, select } from './forms';
 
 const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
   strong: 'Strong match',
@@ -13,7 +26,30 @@ const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
   weak: 'Weak match',
 };
 
+const ELIGIBILITY: Readonly<Record<ScoredJob['eligibility']['status'], string>> = {
+  eligible: 'Open to you',
+  check: 'Check if open to you',
+  ineligible: 'Not open to you',
+};
+
 const ICON: Readonly<Record<Reason['kind'], string>> = { plus: '+', minus: '−', warning: '!', info: '·' };
+
+const RULE_LABEL: Readonly<Record<string, string>> = {
+  skills: 'Skills',
+  title: 'Role',
+  level: 'Experience and level',
+  place: 'Location',
+  age: 'Freshness',
+  background: 'Industry and leadership',
+  salary: 'Salary',
+  language: 'Languages',
+};
+
+const STATEMENT: Readonly<Record<Exclude<StatementStatus, 'unknown'>, string>> = {
+  available: 'offered',
+  unavailable: 'not offered',
+  conflicting: 'unclear, ask',
+};
 
 /** Some postings list fifty countries. */
 const shorten = (text: string): string => (text.length > 70 ? `${text.slice(0, 67).trimEnd()}...` : text);
@@ -21,76 +57,286 @@ const shorten = (text: string): string => (text.length > 70 ? `${text.slice(0, 6
 export interface JobActions {
   readonly onSave: () => void;
   readonly onResume: () => void;
+  readonly onLetter: () => void;
+  readonly onDismiss: () => void;
+  readonly onStatus: (status: ApplicationStatus) => void;
 }
 
-export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, onResume }: JobActions): HTMLElement {
+export interface JobCardOptions {
+  readonly result: ScoredJob;
+  readonly saved: boolean;
+  readonly dismissed: boolean;
+  readonly isNew: boolean;
+  readonly applications: Applications;
+  readonly compact: boolean;
+  readonly showLogo: boolean;
+  readonly now: Date;
+  /** What was open before the card was built again. */
+  readonly open?: ReadonlySet<string>;
+  readonly actions: JobActions;
+  /** Optional help with this part from a language model, when the user switched it on. */
+  readonly help?: (part: 'why' | 'text') => Child;
+}
+
+function logo(url: string | undefined, company: string): HTMLElement {
+  const letter = h('span', { class: 'company-logo', 'aria-hidden': 'true' }, company.trim().charAt(0) || '?');
+  if (!url || !safeUrl(url)) return letter;
+  const image = h('img', { src: url, alt: '', loading: 'lazy', width: 40, height: 40, class: 'company-logo' });
+  // Not every board's pictures may be shown here: the letter takes over.
+  image.addEventListener('error', () => image.replaceWith(letter));
+  return image;
+}
+
+const badge = (text: string, css = '', title?: string): HTMLElement =>
+  h('span', { class: `badge ${css}`, title }, text);
+
+function badges({ result, isNew, applications }: JobCardOptions): Child[] {
+  const { eligibility, features } = result;
+  const { visa, relocation, arrangement } = features;
+  const topics = eligibility.issues.map((issue) => issue.text).join('\n');
+  return [
+    badge(ELIGIBILITY[eligibility.status], `eligibility ${eligibility.status}`, topics || undefined),
+    badge(ARRANGEMENT_LABEL[arrangement.kind], '', arrangement.evidence),
+    visa.status !== 'unknown' ? badge(`Visa ${STATEMENT[visa.status]}`, visa.status, visa.evidence[0]) : null,
+    relocation.status !== 'unknown'
+      ? badge(`Relocation help ${STATEMENT[relocation.status]}`, relocation.status, relocation.evidence[0])
+      : null,
+    // For a job in another country silence matters, so it is said.
+    eligibility.abroad && visa.status === 'unknown' ? badge('Visa: not mentioned') : null,
+    isNew ? badge('New', 'new') : null,
+    applications[result.job.id] ? badge(STATUS_LABEL[applications[result.job.id]!.status], 'status-badge') : null,
+  ];
+}
+
+function skillRow(
+  label: string,
+  css: string,
+  title: string,
+  skills: readonly string[],
+  max: number,
+): HTMLElement | null {
+  if (skills.length === 0) return null;
+  return h(
+    'div',
+    { class: 'skill-lists' },
+    h('span', { class: 'skill-label' }, label),
+    skills.slice(0, max).map((skill) => h('span', { class: `tag ${css}`, title }, skill)),
+    skills.length > max ? h('span', { class: 'hint' }, `and ${skills.length - max} more`) : null,
+  );
+}
+
+function skills({ missingMandatory, matchedSkills, missingSkills }: ScoredJob): Child[] {
+  const required = missingMandatory.filter((skill) => missingSkills.includes(skill));
+  const others = missingSkills.filter((skill) => !required.includes(skill));
+  return [
+    skillRow('You have', 'have', 'In your profile', matchedSkills, 10),
+    skillRow('Missing, required', 'lack', 'Required, and not in your profile', required, 8),
+    skillRow('Missing, not required', 'lack optional', 'Named in the posting, not required', others, 6),
+  ];
+}
+
+const percent = ({ have, total }: Coverage): string =>
+  total === 0 ? 'none named' : `${have} of ${total} (${Math.round((100 * have) / total)}%)`;
+
+function breakdown(result: ScoredJob): HTMLElement {
+  const row = (name: string, value: Child, note = ''): HTMLElement =>
+    h('tr', {}, h('th', { scope: 'row' }, name), h('td', {}, value), h('td', {}, note));
+  const points = (rule: RuleResult): string =>
+    rule.notRated ? 'not rated' : rule.max > 0 ? `${Math.round((100 * rule.points) / rule.max)}%` : `${rule.points}`;
+  const rated = result.breakdown.filter((r) => r.rule in RULE_LABEL && (r.max > 0 || r.points !== 0));
+  const evidence = result.features.requirements
+    .filter((r) => r.evidence && r.necessity !== 'mentioned')
+    .slice(0, 8)
+    .map((r) => h('li', {}, h('strong', {}, `${r.name} (${r.necessity}): `), `"${r.evidence}"`));
+  return h(
+    'div',
+    {},
+    h(
+      'table',
+      { class: 'breakdown' },
+      h('caption', { class: 'visually-hidden' }, 'How the score is made up'),
+      h(
+        'tbody',
+        {},
+        row('Overall', `${result.score}%`),
+        rated.map((rule) => row(RULE_LABEL[rule.rule] ?? rule.rule, points(rule), rule.reasons[0]?.text)),
+        row('Required skills', percent(result.mandatory)),
+        row('Optional skills', percent(result.preferred)),
+      ),
+    ),
+    result.eligibility.issues.length
+      ? [
+          h('h4', {}, 'Can you take it?'),
+          h(
+            'ul',
+            {},
+            result.eligibility.issues.map((issue) =>
+              h('li', {}, issue.text, issue.evidence ? h('q', {}, issue.evidence) : null),
+            ),
+          ),
+        ]
+      : null,
+    evidence.length ? [h('h4', {}, 'What the posting says'), h('ul', {}, evidence)] : null,
+  );
+}
+
+/** A part that opens on demand. Its content is made on the first opening: long lists stay light. */
+function foldable(id: string, title: string, open: ReadonlySet<string> | undefined, fill: () => Child): HTMLElement {
+  const body = h('div', {});
+  const build = () => {
+    if (body.childNodes.length > 0) return;
+    const content = fill();
+    if (content instanceof Node) body.append(content);
+  };
+  const details = h('details', { 'data-part': id, ontoggle: build }, h('summary', {}, title), body);
+  if (open?.has(id)) {
+    build();
+    details.open = true;
+  }
+  return details;
+}
+
+const statusOptions = APPLICATION_STATUSES.map((status) => [status, STATUS_LABEL[status]] as const);
+
+export function statusSelect(
+  id: string,
+  title: string,
+  application: Application | undefined,
+  onChange: (status: ApplicationStatus) => void,
+): HTMLElement {
+  return select(
+    id,
+    application ? statusOptions : [['', 'Track application ...'], ...statusOptions.slice(1)],
+    application?.status ?? '',
+    (value) => value && onChange(value as ApplicationStatus),
+    `Application status of ${title}`,
+  );
+}
+
+export function jobCard(options: JobCardOptions): HTMLElement {
+  const { result, saved, dismissed, applications, compact, showLogo, now, open, actions, help } = options;
   const { job } = result;
-  const source = sourceInfo(job.source);
+  const application = applications[job.id];
   const facts = [
     job.company,
-    shorten(job.location) || (job.remote ? 'Remote' : ''),
-    job.remote && job.location && !/remote/i.test(job.location) ? 'Remote' : '',
+    shorten(job.location),
     job.jobType,
-    job.salary,
-    timeAgo(job.postedAt, now),
+    job.salary ?? 'Salary not given',
+    job.postedAt ? timeAgo(job.postedAt, now) : 'Date not given',
+    job.expiresAt ? `closes ${dateText(job.expiresAt.slice(0, 10))}` : '',
   ].filter(Boolean);
-
-  const verdict = result.blocked ? 'Not open to you' : VERDICT[result.verdict];
   const ring = h('span', { class: 'ring' }, h('span', { class: 'number' }, result.score));
   // Set through the style object: the page's security policy forbids style attributes.
   ring.style.setProperty('--score', String(result.score));
-
-  // The text is put in on the first opening: a long list would otherwise carry megabytes of hidden text.
-  const text = h('div', { class: 'description' });
-  const description = h(
-    'details',
-    { ontoggle: () => (text.textContent ||= job.description) },
-    h('summary', {}, 'Job description'),
-    text,
-  );
+  const earlier = application ? [] : earlierApplications(applications, job);
+  const url = safeUrl(job.url);
+  const title = `${job.title}`;
 
   return h(
     'article',
-    { class: `job ${result.verdict}${result.blocked ? ' blocked' : ''}`, 'data-testid': 'job', 'data-job-id': job.id },
+    {
+      class: `job ${result.verdict}${result.blocked ? ' blocked' : ''}${compact ? ' compact' : ''}`,
+      'data-testid': 'job',
+      'data-job-id': job.id,
+    },
     h(
       'div',
-      { class: 'score', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
+      { class: 'score', role: 'img', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
       ring,
-      h('span', { class: 'verdict' }, verdict),
+      h('span', { class: 'verdict' }, result.blocked ? ELIGIBILITY.ineligible : VERDICT[result.verdict]),
     ),
     h(
       'div',
       { class: 'body' },
-      h('h3', {}, h('a', { href: job.url, target: '_blank', rel: 'noopener noreferrer' }, job.title)),
-      h('p', { class: 'facts' }, facts.join(' · ')),
       h(
-        'ul',
-        { class: 'reasons' },
-        result.reasons.slice(0, 6).map((r) => h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text)),
+        'div',
+        { class: 'job-head' },
+        showLogo ? logo(job.logo, job.company) : null,
+        h(
+          'div',
+          {},
+          h('h3', {}, url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, title) : title),
+          h('p', { class: 'facts' }, facts.join(' · ')),
+        ),
       ),
-      result.matchedSkills.length || result.missingSkills.length
+      h('p', { class: 'badges' }, badges(options)),
+      earlier.length
         ? h(
-            'div',
-            { class: 'skill-lists' },
-            result.matchedSkills.slice(0, 10).map((s) => h('span', { class: 'tag have', title: 'In your profile' }, s)),
-            result.missingSkills.slice(0, 6).map((s) => h('span', { class: 'tag lack', title: 'Not in your profile' }, s)),
+            'p',
+            { class: 'notice', 'data-testid': 'duplicate-warning' },
+            `You already applied to ${job.company}: ${earlier
+              .slice(0, 2)
+              .map((a) => `${a.job.title}${a.appliedOn ? ` (${dateText(a.appliedOn)})` : ''}`)
+              .join(', ')}.`,
           )
         : null,
-      job.description ? description : null,
+      compact
+        ? null
+        : [
+            h(
+              'ul',
+              { class: 'reasons' },
+              result.reasons
+                .slice(0, 6)
+                .map((r) =>
+                  h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text),
+                ),
+            ),
+            ...skills(result),
+          ],
+      h(
+        'div',
+        { class: 'job-more' },
+        foldable('why', 'Why this score', open, () => h('div', {}, breakdown(result), help?.('why'))),
+        job.description
+          ? foldable('text', 'Job description', open, () =>
+              h('div', {}, h('div', { class: 'description' }, job.description), help?.('text')),
+            )
+          : null,
+        job.alternates?.length
+          ? h(
+              'p',
+              { class: 'hint' },
+              'Also on ',
+              job.alternates
+                .filter((link) => safeUrl(link.url))
+                .flatMap((link, i) => [
+                  i ? ', ' : '',
+                  h(
+                    'a',
+                    { href: link.url, target: '_blank', rel: 'noopener noreferrer' },
+                    sourceInfo(link.source).name,
+                  ),
+                ]),
+            )
+          : null,
+      ),
       h(
         'div',
         { class: 'job-actions' },
-        h('a', { class: 'button primary', href: job.url, target: '_blank', rel: 'noopener noreferrer' }, `View on ${source.name}`),
-        h(
-          'button',
-          { type: 'button', class: 'secondary', 'aria-pressed': saved ? 'true' : 'false', onclick: onSave },
-          saved ? 'Saved ✓' : 'Save',
-        ),
-        h(
-          'button',
-          { type: 'button', class: 'secondary', 'aria-label': `Create resume for ${job.title}`, onclick: onResume },
-          'Create resume',
-        ),
+        url
+          ? h(
+              'a',
+              { class: 'button primary', href: url, target: '_blank', rel: 'noopener noreferrer' },
+              `View on ${sourceInfo(job.source).name}`,
+            )
+          : null,
+        // Asked for by Adzuna's terms: its name with a link on every ad, at least 116 x 23 pixels.
+        job.source === 'adzuna'
+          ? h(
+              'a',
+              { class: 'adzuna', href: 'https://www.adzuna.com', target: '_blank', rel: 'noopener noreferrer' },
+              'Jobs by Adzuna',
+            )
+          : null,
+        button(saved ? 'Saved ✓' : 'Save', actions.onSave, { 'aria-pressed': saved ? 'true' : 'false' }),
+        button('Create resume', actions.onResume, { 'aria-label': `Create resume for ${job.title}` }),
+        button('Cover letter', actions.onLetter, { 'aria-label': `Write cover letter for ${job.title}` }),
+        statusSelect(`status-${job.id}`, job.title, application, actions.onStatus),
+        button(dismissed ? 'Bring back' : 'Not interested', actions.onDismiss, {
+          css: 'link',
+          'aria-label': dismissed ? `Bring back ${job.title}` : `Not interested in ${job.title}`,
+        }),
       ),
     ),
   );

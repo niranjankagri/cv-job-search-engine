@@ -15,6 +15,7 @@ import { cityMatcher, countryCodeOf, countryMatcher, languageMatcher, skillMatch
 import { levelIn } from '../knowledge/languages';
 import { levelOfTitle, LEVELS, type Level } from '../knowledge/titles';
 import type { Profile, ProfileLanguage, ProfileSkill } from '../model/types';
+import { readBackground, readEmployment, relevantYears, type Employment } from './cv-details';
 import { yearsOfExperience } from './experience-dates';
 import { linesOf, splitSections, type Section } from './sections';
 
@@ -75,7 +76,10 @@ export function skillItems(lines: readonly string[]): string[] {
   for (const line of lines) {
     const content = line.replace(/^[•\-*–·▪●◦]\s*/, '').replace(/^[^:]{2,30}:\s*/, '');
     for (const part of content.split(/\s*[,;|•·]\s*|\s+-\s+/)) {
-      const item = part.replace(/\(.*?\)/g, '').replace(/[.:]+$/, '').trim();
+      const item = part
+        .replace(/\(.*?\)/g, '')
+        .replace(/[.:]+$/, '')
+        .trim();
       const words = item.split(/\s+/).length;
       if (item.length >= 2 && item.length <= 40 && words <= 4 && !/\d{4}/.test(item)) items.push(item);
     }
@@ -87,8 +91,16 @@ function findSkills(text: string, sections: readonly Section[], headline: string
   const sectionLines = linesOf(sections, 'skills');
   const sectionText = sectionLines.join('\n');
   const prominent = [headline, ...linesOf(sections, 'summary')].join('\n');
-  const inSection = new Set(skillMatcher().find(sectionText).map((hit) => hit.name));
-  const inProminent = new Set(skillMatcher().find(prominent).map((hit) => hit.name));
+  const inSection = new Set(
+    skillMatcher()
+      .find(sectionText)
+      .map((hit) => hit.name),
+  );
+  const inProminent = new Set(
+    skillMatcher()
+      .find(prominent)
+      .map((hit) => hit.name),
+  );
 
   const skills = new Map<string, ProfileSkill>();
   for (const hit of skillMatcher().find(text)) {
@@ -142,9 +154,29 @@ function findLocation(header: readonly string[], name?: string): { city?: string
 /** Level from years of experience, raised (never lowered) by the level of the most relevant title. */
 export function levelFrom(years: number, titles: readonly string[]): Level {
   const byYears: Level = years < 3 ? 'junior' : years < 6 ? 'mid' : 'senior';
-  const byTitle = titles.slice(0, 2).map(levelOfTitle).find((level) => level !== undefined);
+  const byTitle = titles
+    .slice(0, 2)
+    .map(levelOfTitle)
+    .find((level) => level !== undefined);
   if (byTitle && LEVELS.indexOf(byTitle) > LEVELS.indexOf(byYears)) return byTitle;
   return byYears;
+}
+
+/** Marks skills by the dated jobs that name them: the current one, or only earlier ones. */
+function withCurrentUse(skills: readonly ProfileSkill[], employment: readonly Employment[]): ProfileSkill[] {
+  const named = (current: boolean) => {
+    const jobs = employment.filter((job) => job.from && job.current === current);
+    const text = jobs.flatMap((job) => [job.heading, ...job.bullets]).join('\n');
+    return new Set(
+      skillMatcher()
+        .find(text)
+        .map((hit) => hit.name),
+    );
+  };
+  const [now, before] = [named(true), named(false)];
+  return skills.map((skill) =>
+    now.has(skill.name) ? { ...skill, current: true } : before.has(skill.name) ? { ...skill, current: false } : skill,
+  );
 }
 
 /** Builds the profile. `today` is a parameter so tests do not depend on the date they run. */
@@ -155,18 +187,38 @@ export function parseProfile(text: string, today: Date = new Date()): Profile {
   const titles = findTitles(headline, sections);
   const experience = linesOf(sections, 'experience').join('\n');
   // No experience heading found: read dates from everything except education.
-  const datesText = experience || sections.filter((s) => s.kind !== 'education').flatMap((s) => s.lines).join('\n');
+  const datesText =
+    experience ||
+    sections
+      .filter((s) => s.kind !== 'education')
+      .flatMap((s) => s.lines)
+      .join('\n');
   const years = yearsOfExperience(datesText, today);
+  const employment = readEmployment(sections, today);
+  const relevant = relevantYears(employment, titles);
+  const skills = withCurrentUse(findSkills(text, sections, headline), employment);
+  const languages = findLanguages(text, sections);
+  const location = findLocation(header, name);
   return {
     ...(name ? { name } : {}),
     headline,
     titles,
-    skills: findSkills(text, sections, headline),
+    skills,
     yearsOfExperience: years,
+    ...(relevant !== undefined && relevant < years ? { relevantYears: relevant } : {}),
     level: levelFrom(years, titles),
-    languages: findLanguages(text, sections),
-    ...findLocation(header, name),
+    languages,
+    ...location,
+    ...readBackground([...linesOf(sections, 'summary'), experience].join('\n')),
     preference: { ...DEFAULT_PREFERENCE },
     excludeWords: [],
+    confidence: {
+      name: name ? 'high' : 'low',
+      titles: titles.length === 0 ? 'low' : titleMatcher().find(headline).length > 0 ? 'high' : 'medium',
+      skills: linesOf(sections, 'skills').length > 0 ? 'high' : skills.length >= 5 ? 'medium' : 'low',
+      years: years === 0 ? 'low' : experience ? 'high' : 'medium',
+      languages: languages.length === 0 ? 'low' : linesOf(sections, 'languages').length > 0 ? 'high' : 'medium',
+      location: location.city ? 'high' : location.countryCode ? 'medium' : 'low',
+    },
   };
 }
