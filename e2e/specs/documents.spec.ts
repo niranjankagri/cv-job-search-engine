@@ -100,6 +100,7 @@ test.describe('cover letter and interview', () => {
   }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
+    await results.searchFinished();
     const requests = boards.requests.length;
     await results.job(0).letterButton.click();
     await expect(documents.letterText).toHaveValue(/Senior QA Automation Engineer/);

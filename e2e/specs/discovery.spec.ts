@@ -43,6 +43,7 @@ test.describe('searching the boards', () => {
     boards.fail('jobicy');
     await cv.useSample('software-tester');
     await profile.findJobs();
+    await results.searchFinished();
     await expect(results.sourceErrors).toHaveCount(1);
     boards.recover('jobicy');
     const before = boards.requests.length;
@@ -74,7 +75,7 @@ test.describe('searching the boards', () => {
   test('a company career page is searched only after it was chosen', async ({ cv, profile, results, boards, page }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
-    await expect(results.job(0).root).toBeVisible();
+    await results.searchFinished();
     expect(boards.requests.filter((url) => url.includes('greenhouse'))).toEqual([]);
     await results.editProfile();
     await page.getByTestId('companies').locator('summary').click();

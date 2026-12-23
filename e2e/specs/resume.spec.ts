@@ -13,6 +13,7 @@ test.describe('resume for a job', () => {
   }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
+    await results.searchFinished();
     const searches = boards.requests.length;
     await results.job(0).resumeButton.click();
 

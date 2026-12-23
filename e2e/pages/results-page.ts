@@ -65,6 +65,12 @@ export class ResultsPage {
     this.showMore = this.root.getByRole('button', { name: /^Show more/ });
   }
 
+  /** Every board has answered. */
+  async searchFinished(): Promise<void> {
+    await this.jobs.first().waitFor();
+    await this.page.getByTestId('stop-search').waitFor({ state: 'detached' });
+  }
+
   job(index: number): JobCard {
     return new JobCard(this.jobs.nth(index));
   }

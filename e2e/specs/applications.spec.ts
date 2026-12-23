@@ -97,6 +97,7 @@ test.describe('application tracker', () => {
   }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
+    await results.searchFinished();
     await results.job(0).saveButton.click();
     await results.job(0).status.selectOption({ label: 'Applied' });
     await results.job(1).status.selectOption({ label: 'Rejected' });

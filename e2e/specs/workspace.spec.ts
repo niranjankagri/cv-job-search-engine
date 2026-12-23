@@ -124,6 +124,7 @@ test.describe('settings', () => {
   test('other weights give another score at once', async ({ cv, profile, results, settings, app, boards }) => {
     await cv.useSample('marketing-manager');
     await profile.findJobs();
+    await results.searchFinished();
     await results.setMinScore(0);
     const before = await results.jobs.locator('.number').allTextContents();
     const requests = boards.requests.length;
