@@ -212,6 +212,27 @@ describe('different vacancies of one company are all kept', () => {
   const at = (location: string, description = 'Java') =>
     aJob().titled('QA Engineer').describedAs(description).onSiteIn(location).from('arbeitnow', 'Acme GmbH').build();
 
+  it('an ad put up again with a detail changed is one vacancy, however often', () => {
+    const text = Array.from({ length: 150 }, (_, i) => `word${i}`).join(' ');
+    const ad = (id: string, day: number, description: string, city = 'Berlin') => ({
+      ...aJob().build(),
+      id,
+      url: `https://remotejobs.org/${id}`,
+      source: 'remotejobs' as const,
+      title: 'QA Engineer',
+      company: 'Isar',
+      location: city,
+      description,
+      postedAt: `2026-12-${day}T00:00:00Z`,
+    });
+    const kept = dedupe([ad('a', 10, text), ad('b', 20, `${text} now 40 USD`), ad('c', 15, `${text} soon`)]);
+    expect(kept.map((job) => job.id)).toEqual(['b']);
+    expect(kept[0]?.alternates).toBeUndefined();
+    // Another place, or another team with a quarter of its own words.
+    const team = text.replace(/word1\d/g, (word) => `${word}x`);
+    expect(dedupe([ad('a', 10, text), ad('d', 10, text, 'Munich'), ad('e', 10, team)])).toHaveLength(3);
+  });
+
   it('same title in two cities, or for two teams', () => {
     expect(dedupe([at('Berlin'), at('Munich'), at('Berlin', 'Python')])).toHaveLength(3);
   });

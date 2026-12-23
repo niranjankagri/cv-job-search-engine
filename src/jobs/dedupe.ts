@@ -3,8 +3,8 @@
  *
  * The same vacancy: the same id, the same posting address, or, on two different boards, the same company and title with
  * places and arrangements that do not contradict each other. Two postings of one board with their own ids are two
- * vacancies ("QA Engineer" twice at one company, in Berlin and in Munich, or for two teams), unless their text is
- * identical too. The newest copy is kept, and the other boards' links go with it.
+ * vacancies ("QA Engineer" twice at one company, in Berlin and in Munich, or for two teams), unless place and text are
+ * the same too: then it is an old posting put up again. The newest copy is kept, and the other boards' links go with it.
  */
 import { arrangementOf } from '../match/arrangement';
 import { parsePlace } from '../match/place';
@@ -43,9 +43,23 @@ function samePlace(a: Job, b: Job): boolean {
   return true;
 }
 
+const wordsOf = (text: string): Set<string> => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+/** Reposts change a detail or two (0.97 and more of the words are shared); ads for two teams share far less. */
+const REPOST = 0.95;
+/** A short text says too little to call two of them the same. */
+const LONG_TEXT = 100;
+
+function sameText(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [x, y] = [wordsOf(a), wordsOf(b)];
+  if (Math.min(x.size, y.size) < LONG_TEXT) return false;
+  const shared = [...x].filter((word) => y.has(word)).length;
+  return shared / (x.size + y.size - shared) >= REPOST;
+}
+
 const sameVacancy = (a: Job, b: Job): boolean =>
   a.source === b.source
-    ? a.title === b.title && a.location === b.location && a.description === b.description
+    ? a.title === b.title && a.location === b.location && sameText(a.description, b.description)
     : arrangementOf(a).kind === arrangementOf(b).kind && samePlace(a, b);
 
 function merge(a: Job, b: Job): Job {
@@ -54,7 +68,7 @@ function merge(a: Job, b: Job): Job {
     ...(kept.alternates ?? []),
     ...(other.alternates ?? []),
     { source: other.source, url: other.url },
-  ].filter((link, i, all) => link.url !== kept.url && all.findIndex((l) => l.url === link.url) === i);
+  ].filter((link, i, all) => link.source !== kept.source && all.findIndex((l) => l.url === link.url) === i);
   return links.length > 0 ? { ...kept, alternates: links } : kept;
 }
 
@@ -73,7 +87,11 @@ export function dedupe(jobs: readonly Job[]): Job[] {
       candidates.find((i) => {
         const other = result[i];
         // A copy already merged from this board means that this one is another vacancy.
-        return other && sameVacancy(other, job) && !other.alternates?.some((link) => link.source === job.source);
+        return (
+          other &&
+          sameVacancy(other, job) &&
+          (other.source === job.source || !other.alternates?.some((link) => link.source === job.source))
+        );
       });
     const existing = at === undefined ? undefined : result[at];
     const index = existing && at !== undefined ? at : result.length;
