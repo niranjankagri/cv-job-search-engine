@@ -1,0 +1,31 @@
+# Render Blueprint: New > Blueprint > this repository. One free web service that serves the page and its small API.
+# The free plan sleeps after 15 minutes without visitors; the next visit wakes it, which takes up to a minute.
+services:
+  - type: web
+    name: cv-job-search-engine
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build && npm run build:server
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      # The same app on GitHub Pages may use this server.
+      - key: ALLOWED_ORIGINS
+        value: https://niranjankagri.github.io
+      # Optional, free: https://developer.adzuna.com . Empty = the app works without Adzuna.
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      # Optional, paid per use: https://platform.claude.com . Empty = no language model.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # What users type in Settings to use the language model. Made by Render; read it in the dashboard.
+      - key: ACCESS_CODE
+        generateValue: true
+      # Most answers of the language model per day, for everyone together.
+      - key: ASSISTANT_PER_DAY
+        value: '100'

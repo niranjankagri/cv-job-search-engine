@@ -9,7 +9,7 @@ A job search workspace for anyone, in any field, that starts from a CV. It reads
 eight public job boards and the career pages you choose, and ranks every posting **with the reasons for its score**.
 From there it writes a resume and a cover letter for a job, keeps track of applications and prepares interviews.
 
-It runs entirely in the browser: no account, no server, no key. **The CV is never uploaded.**
+It runs in the browser: no account, no key, and no server needed (an optional one adds more boards). **The CV is not uploaded.**
 
 ![Ranked jobs with reasons](docs/images/jobs.png)
 
@@ -114,8 +114,37 @@ differently, so it promises nothing.
 - Data of version 1 is taken over on the first visit. Stored data has a version, and damaged entries do not cost the others.
 - A strict Content Security Policy allows scripts only from this site and requests only to the job boards. Postings and
   backups are shown as text, never as HTML; links are checked; exported cells cannot start a formula.
-- **Language model (optional, off)**: only the one built into some browsers is used. It runs on the computer itself. Its
-  text is refused when it contains skills or numbers that yours does not. Everything works without it.
+- **Language model (optional, off)**: either the one built into some browsers, which runs on the computer itself, or, with
+  the server below, Claude. The second has its own switch, says that the text in question is sent to the server and to
+  Anthropic, and needs an access code. Rewritten text is refused when it contains skills or numbers that yours does not.
+  Everything works without it.
+
+## Two ways to run it: with and without a server
+
+| | GitHub Pages (page only) | Render (page + small server) |
+|---|---|---|
+| Boards | the eight open ones | also Himalayas, Working Nomads and, with a free key, Adzuna (ads from many job sites in 19 countries) |
+| Company pages | Greenhouse, Ashby, Lever, Recruitee, Workable | also Workday and SmartRecruiters |
+| Language model | the browser's own | also Claude, with your key |
+| Everything else | yes | the same |
+
+The server (`server/`) has no database and no accounts. It keeps job lists in memory for an hour, stores and logs no texts,
+and is no open proxy: it asks only the services above, with requests it builds itself. Limits per caller and per day apply.
+
+### Deploy on Render
+
+1. In the [Render dashboard](https://dashboard.render.com): **New > Blueprint**, choose this repository. `render.yaml` describes the service (free plan).
+2. Render asks for three values. All may stay empty; the app then works without that part:
+   - `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`: free, from <https://developer.adzuna.com>.
+   - `ANTHROPIC_API_KEY`: from <https://platform.claude.com>, **paid per use**. Set a spending limit there.
+3. For the language model, copy `ACCESS_CODE` (made by Render) from the service's *Environment* page into the app's Settings.
+
+Optional: `ASSISTANT_MODEL` (default `claude-opus-5-6`), `ASSISTANT_PER_DAY` (default 100 answers for everyone together).
+A free service sleeps after 15 minutes without visitors; the next visit waits up to a minute.
+
+**Let the GitHub page use the server too**: add a repository variable `SERVER_URL` with the Render address (Settings >
+Secrets and variables > Actions > Variables) and run the *Pages* workflow again. `ALLOWED_ORIGINS` on the server must name
+the page's site; `render.yaml` does that.
 
 ## Design
 
@@ -136,7 +165,8 @@ src/
 - **Adapter and factory**: a board is one class; the rest of the app sees only its jobs.
 - **Observer**: views update what changed. Job cards are reused, so opened texts, focus and scroll position stay.
 - **Dependency injection**: network, storage, database, clock and language model are passed in, so tests use fakes.
-- No framework; two libraries, both loaded only when needed: `pdfjs-dist` reads PDFs, `pdf-lib` writes them.
+- No framework; the libraries load only when needed: `pdfjs-dist` reads PDFs, `pdf-lib` with `fontkit` writes them.
+- `server/` uses only Node and Anthropic's SDK, and shares the adapters' HTTP client, retries and task texts with the page.
 
 ## Run it
 
@@ -145,6 +175,9 @@ npm ci
 npm run dev            # http://localhost:5173
 npm run build          # type check + production build in dist/
 npm run preview        # serves dist/ on http://localhost:5180
+
+npm run build:server   # the server, in dist-server/ (after npm run build)
+npm start              # page and server on http://localhost:5190; keys come from environment variables
 
 npm run check          # formatting, lint, types and unit tests with coverage, in parallel
 npm run test:e2e       # builds, serves on :5180, runs Playwright
@@ -161,24 +194,26 @@ checks that the published page is the new build. `dist/` uses relative paths, so
 
 | Suite | Count | What |
 |---|---:|---|
-| Unit, integration, regression (Vitest) | 420 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 1,500 jobs |
-| End-to-end (Playwright) | 94 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
-| Live contract | 20 | each real board and company system still answers, allows browser calls and can be read |
+| Unit, integration, regression (Vitest) | 487 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 1,500 jobs |
+| End-to-end (Playwright) | 97 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
+| Live contract | 26 | each real board and company system still answers, allows browser calls and can be read |
 
 The end-to-end tests answer the boards from `tests/fixtures/api` and fix the clock, so they need no internet and give the
-same scores every run. Coverage of the code without the pages: 99% of lines, 89% of branches (CI fails below 85% lines, 75% branches). Test data
+same scores every run. Coverage of the code without the pages: 99% of lines, 89% of branches, the server included (CI fails below 85% lines, 75% branches). Test data
 comes from builders (`tests/builders`), pages are behind page objects (`e2e/pages`).
 
 ## Known limits
 
-- Eight open boards: mostly remote, German, British and Swedish jobs. Nursing, trades and similar CVs often find few
-  postings; the app says so instead of filling the list with poor matches.
+- The open boards have mostly remote, German, British and Swedish jobs. Nursing, trades and similar CVs often find few
+  postings; the app says so instead of filling the list with poor matches. Adzuna helps here, but gives only the beginning
+  of each ad, so its jobs are scored on less.
 - Reading is rule-based. An unusual layout may need corrections, which is what My Profile is for. Scanned PDFs cannot be read.
 - Eligibility comes from the posting's words. It is a hint, not legal advice.
 - Salaries are compared only in the same currency.
-- PDFs use the standard fonts: Western European letters only. For other scripts use Word or print.
-- Company systems other than the four named (for example Workday) cannot be searched. External AI services are not offered:
-  they would need a key that a page without a server cannot protect.
+- PDFs: all European alphabets (Latin, Greek, Cyrillic) and Vietnamese. For Hindi, Arabic, Chinese and others use Word or
+  print: the PDF library cannot shape their letters, and the app says so.
+- LinkedIn and Indeed forbid programs to collect their jobs, so they stay links. Company systems other than the seven named
+  cannot be searched.
 
 ## Troubleshooting
 
@@ -190,4 +225,4 @@ comes from builders (`tests/builders`), pages are behind page objects (`e2e/page
 | Nothing is remembered | Private windows and blocked site data. The app then works until the page is closed; use a backup |
 | Port 5180 is in use | Stop the other preview: the browser tests start their own |
 
-The sample CVs in `public/samples` are fictional. MIT licence.
+The sample CVs in `public/samples` are fictional. MIT licence; the Noto fonts in `public/fonts` have their own (SIL OFL 1.1).

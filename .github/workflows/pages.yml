@@ -29,7 +29,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Repository variable SERVER_URL (optional): the app's server, for the boards a page cannot ask itself.
       - run: npm run build
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
       - id: hash
         run: echo "script=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v6

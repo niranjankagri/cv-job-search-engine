@@ -43,6 +43,7 @@ jobs:
           const row=k=>'| '+k+' | '+t[k].pct+'% | '+t[k].covered+'/'+t[k].total+' |';
           console.log(['### Unit test coverage','','| | % | covered |','|---|---:|---:|',...['lines','branches','functions','statements'].map(row)].join('\n'))" >> "$GITHUB_STEP_SUMMARY" || true
       - run: npm run build
+      - run: npm run build:server
       - name: The build works in a sub-folder (GitHub Pages)
         run: |
           if grep -nE '(src|href)="/' dist/index.html; then echo "::error::index.html has absolute paths"; exit 1; fi
