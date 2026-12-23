@@ -3,7 +3,7 @@
  *   h('button', { class: 'primary', onclick: go }, 'Find jobs')
  * Text is always set as text (never innerHTML): job postings come from other sites, nothing in them may run here.
  */
-type Child = Node | string | number | false | null | undefined;
+export type Child = Node | string | number | false | null | undefined;
 type Attrs = Record<string, string | number | boolean | EventListener | undefined>;
 
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -30,8 +30,14 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Replaces the children of `parent`. */
-export function mount(parent: Element, ...children: (Node | string)[]): void {
-  parent.replaceChildren(...children);
+export function mount(parent: Element, ...children: Child[]): void {
+  parent.replaceChildren(
+    ...children.flatMap((child) =>
+      child === null || child === undefined || child === false
+        ? []
+        : [child instanceof Node ? child : document.createTextNode(String(child))],
+    ),
+  );
 }
 
 /** "today", "yesterday", "5 days ago", "3 weeks ago". */
@@ -44,4 +50,14 @@ export function timeAgo(iso: string | undefined, now: Date): string {
   if (days < 14) return `${days} days ago`;
   if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
   return `${Math.floor(days / 30)} months ago`;
+}
+
+/** "22 Dec 2026", or "22 Dec 2026, 14:05" for a time. */
+export function dateText(iso: string): string {
+  const time = iso.includes('T');
+  // A date without a time must not move to the day before in time zones west of Greenwich.
+  const date = new Date(time ? iso : `${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  const day = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  return time ? `${day}, ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : day;
 }
