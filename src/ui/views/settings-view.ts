@@ -1,0 +1,237 @@
+/** Settings: look, how jobs are scored, privacy, and the user's data (backup, restore, delete). */
+import type { Theme } from '../../app/settings';
+import { DEFAULT_WEIGHTS, type Weights } from '../../match/scorer';
+import { confirmDialog } from '../components/dialog';
+import { button, checkbox, selectField } from '../components/forms';
+import { dateText, h } from '../dom';
+import { downloadFile } from '../download';
+import { changed, type ViewFactory } from '../view';
+
+const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
+  skills: 'Skills',
+  title: 'Role',
+  level: 'Experience and level',
+  place: 'Location',
+  age: 'Freshness of the posting',
+  background: 'Industry and leadership',
+  salary: 'Salary',
+};
+
+const KIND = { cv: 'CV', resume: 'Resume', letter: 'Cover letter' } as const;
+
+export const settingsView: ViewFactory = ({ controller, now }) => {
+  const state = controller.store.get();
+  const { settings, documents, assistantReady } = state;
+  const set = controller.data.setSettings.bind(controller.data);
+  const total = Object.values(settings.weights).reduce((sum, weight) => sum + weight, 0) || 1;
+
+  const weight = (name: keyof Weights): HTMLElement => {
+    const value = settings.weights[name];
+    const id = `weight-${name}`;
+    return h(
+      'div',
+      { class: 'weight' },
+      h('label', { for: id }, WEIGHT_LABEL[name]),
+      h('input', {
+        id,
+        type: 'range',
+        min: 0,
+        max: 100,
+        step: 5,
+        value: String(value),
+        onchange: (e: Event) =>
+          set({ weights: { ...settings.weights, [name]: Number((e.target as HTMLInputElement).value) } }),
+      }),
+      h('span', { class: 'hint' }, `${Math.round((100 * value) / total)}%`),
+    );
+  };
+
+  const file = h('input', {
+    id: 'backup-file',
+    type: 'file',
+    accept: 'application/json,.json',
+    hidden: true,
+  });
+  file.addEventListener('change', () => {
+    const chosen = file.files?.[0];
+    if (!chosen) return;
+    confirmDialog(
+      'Restore this backup?',
+      'It replaces the profile, saved jobs, applications and settings in this browser.',
+      'Restore',
+      () => void chosen.text().then((text) => controller.data.importBackup(text)),
+    );
+    file.value = '';
+  });
+
+  const section = (id: string, title: string, ...children: (Node | null)[]) =>
+    h('section', { class: 'panel', 'aria-labelledby': id }, h('h3', { id }, title), ...children);
+
+  const element = h(
+    'section',
+    { class: 'step settings', 'aria-labelledby': 'settings-heading', 'data-testid': 'settings-step' },
+    h('h2', { id: 'settings-heading' }, 'Settings'),
+    section(
+      'look-heading',
+      'Look',
+      selectField(
+        'theme',
+        'Colours',
+        [
+          ['system', 'As on this device'],
+          ['light', 'Light'],
+          ['dark', 'Dark'],
+        ],
+        settings.theme,
+        (theme) => set({ theme: theme as Theme }),
+      ),
+      checkbox('compact', 'Compact job cards', settings.compactCards, (compactCards) => set({ compactCards })),
+      checkbox('logos', "Show company logos (loaded from the job boards' servers)", settings.showLogos, (showLogos) =>
+        set({ showLogos }),
+      ),
+    ),
+    section(
+      'weights-heading',
+      'What counts in the score',
+      h(
+        'p',
+        { class: 'hint' },
+        'Something a posting does not mention is left out of its score. A missing required language and an unrelated profession always limit it.',
+      ),
+      ...(Object.keys(DEFAULT_WEIGHTS) as (keyof Weights)[]).map(weight),
+      button('Back to the usual weights', () => set({ weights: DEFAULT_WEIGHTS })),
+    ),
+    section(
+      'privacy-heading',
+      'Privacy',
+      h(
+        'ul',
+        {},
+        h(
+          'li',
+          {},
+          'Your CV is read in this browser. Its text, your name and your contact details are never sent anywhere.',
+        ),
+        h(
+          'li',
+          {},
+          'A search sends the names of your roles and sometimes of a skill or country to the job boards you chose, like typing them into their search box. As with every website, they also see your internet address.',
+        ),
+        h(
+          'li',
+          {},
+          'Links to other job sites carry the role and place in their address. They open only when you press them.',
+        ),
+        h(
+          'li',
+          {},
+          'What is remembered lies unencrypted in this browser: people who use the same browser account can see it, and clearing the browsing data removes it. A backup keeps it safe.',
+        ),
+      ),
+      checkbox(
+        'remember',
+        'Remember my profile, saved jobs and applications in this browser',
+        settings.remember,
+        (on) => {
+          if (on) set({ remember: true });
+          else {
+            confirmDialog(
+              'Stop remembering?',
+              'What is stored in this browser is removed. It stays on this page until you close it.',
+              'Stop remembering',
+              () => set({ remember: false }),
+            );
+            // Unchanged until it is confirmed.
+            const box = document.getElementById('remember');
+            if (box instanceof HTMLInputElement) box.checked = true;
+          }
+        },
+      ),
+      checkbox(
+        'keep-documents',
+        'Also keep the text of my CV, resumes and letters',
+        settings.keepDocuments,
+        (keepDocuments) => set({ keepDocuments }),
+      ),
+    ),
+    section(
+      'assistant-heading',
+      'Help from a language model',
+      h(
+        'p',
+        { class: 'hint' },
+        'Optional, and everything works without it. Only the model built into some browsers is used; it runs on this computer, so nothing is sent anywhere.',
+      ),
+      checkbox('assistant', "Use the browser's own language model", settings.useAssistant, (useAssistant) => {
+        set({ useAssistant });
+        void controller.checkAssistant();
+      }),
+      settings.useAssistant
+        ? h(
+            'p',
+            { role: 'status', 'data-testid': 'assistant-state' },
+            assistantReady
+              ? 'Ready. Look for its buttons next to your texts.'
+              : 'This browser has no model that is ready. The app goes on without it.',
+          )
+        : null,
+    ),
+    section(
+      'data-heading',
+      'Your data',
+      h(
+        'div',
+        { class: 'actions' },
+        button('Download a backup', () =>
+          downloadFile(
+            `cv-job-search-backup-${now().toISOString().slice(0, 10)}.json`,
+            'application/json',
+            controller.data.exportBackup(),
+          ),
+        ),
+        file,
+        button('Restore a backup', () => file.click()),
+      ),
+      h(
+        'p',
+        { class: 'hint' },
+        'The backup holds everything on this page, also your documents. Keep it somewhere private.',
+      ),
+      documents.length
+        ? h(
+            'ul',
+            { class: 'plain-list', 'data-testid': 'documents' },
+            documents.map((d) =>
+              h(
+                'li',
+                {},
+                `${KIND[d.kind]}: ${d.name} `,
+                h('span', { class: 'hint' }, dateText(d.savedAt)),
+                ' ',
+                button(
+                  'Delete',
+                  () =>
+                    confirmDialog('Delete this document?', `"${d.name}" cannot be brought back.`, 'Delete', () =>
+                      controller.data.removeDocument(d.id),
+                    ),
+                  { css: 'link danger', 'aria-label': `Delete ${d.name}` },
+                ),
+              ),
+            ),
+          )
+        : null,
+      button(
+        'Forget everything',
+        () =>
+          confirmDialog(
+            'Forget everything?',
+            'Profile, saved jobs, applications, notes, documents and settings are removed from this browser. Without a backup they cannot be brought back.',
+            'Forget everything',
+            () => controller.forgetEverything(),
+          ),
+        { css: 'danger', 'data-testid': 'forget-all' },
+      ),
+    ),
+  );
+  return { element, update: (next, before) => !changed(next, before, 'settings', 'documents', 'assistantReady') };
+};
