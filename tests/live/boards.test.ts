@@ -5,7 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { fetchJson } from '../../src/jobs/http';
+import { KNOWN_COMPANIES } from '../../src/jobs/company-catalog';
 import { createSource, SOURCE_IDS } from '../../src/jobs/source-factory';
+import { COMPANY_PLATFORMS, CompanyBoardSource } from '../../src/jobs/sources/company-boards';
+import type { CompanyPlatform } from '../../src/model/types';
 
 describe.each(SOURCE_IDS)('%s (live)', (id) => {
   const source = createSource(id);
@@ -25,5 +28,24 @@ describe.each(SOURCE_IDS)('%s (live)', (id) => {
     );
     // A few odd postings are fine; most must have everything.
     expect(complete.length / jobs.length).toBeGreaterThan(0.8);
+  });
+});
+
+const platforms = Object.keys(COMPANY_PLATFORMS) as CompanyPlatform[];
+// Recruitee has no company in the suggestions; bunq has used it for years.
+const exampleOf = (platform: CompanyPlatform) =>
+  KNOWN_COMPANIES.find((c) => c.platform === platform) ?? { platform, company: 'bunq' };
+
+describe.each(platforms)('company pages on %s (live)', (platform) => {
+  const source = new CompanyBoardSource(exampleOf(platform));
+
+  it('answers browsers with jobs the adapter can read', async () => {
+    const url = source.urls()[0] ?? '';
+    const response = await fetch(url, { headers: { Origin: 'https://example.github.io' } });
+    expect(response.headers.get('access-control-allow-origin')).toMatch(/^(\*|https:\/\/example\.github\.io)$/);
+    for (const job of source.parse(await response.json())) {
+      expect(job.url).toMatch(/^https:/);
+      expect(job.description.length).toBeGreaterThan(50);
+    }
   });
 });

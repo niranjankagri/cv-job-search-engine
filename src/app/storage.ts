@@ -5,7 +5,7 @@
  */
 import { clearCache, MemoryStore, type KeyValueStore } from '../jobs/cache';
 import { SOURCE_IDS } from '../jobs/source-factory';
-import type { Job, Profile, SourceId } from '../model/types';
+import type { Job, Profile, BoardId } from '../model/types';
 
 const KEYS = {
   profile: 'cvjse:v1:profile',
@@ -54,8 +54,8 @@ const isProfile = (value: unknown): value is Profile =>
 const isJobMap = (value: unknown): value is Record<string, Job> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isSourceList = (value: unknown): value is SourceId[] =>
-  Array.isArray(value) && value.every((id) => SOURCE_IDS.includes(id as SourceId));
+const isSourceList = (value: unknown): value is BoardId[] =>
+  Array.isArray(value) && value.every((id) => SOURCE_IDS.includes(id as BoardId));
 
 export class AppStorage {
   constructor(private readonly store: KeyValueStore) {}
@@ -74,10 +74,10 @@ export class AppStorage {
     write(this.store, KEYS.saved, saved);
   }
 
-  loadSources(): SourceId[] {
+  loadSources(): BoardId[] {
     return read(this.store, KEYS.sources, isSourceList) ?? [...SOURCE_IDS];
   }
-  saveSources(sources: readonly SourceId[]): void {
+  saveSources(sources: readonly BoardId[]): void {
     write(this.store, KEYS.sources, sources);
   }
 

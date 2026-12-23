@@ -30,6 +30,7 @@ export class RemoteOkSource implements JobSource {
       const url = str(item, 'url');
       if (!id || !title || !url) return []; // also skips the legal notice
       const postedAt = isoDate(str(item, 'date')) ?? isoDate(num(item, 'epoch'));
+      const logo = str(item, 'company_logo');
       const salary = salaryText(num(item, 'salary_min'), num(item, 'salary_max'), 'USD', 'yearly');
       return [
         {
@@ -44,6 +45,7 @@ export class RemoteOkSource implements JobSource {
           tags: strings(item, 'tags'),
           ...(postedAt ? { postedAt } : {}),
           ...(salary ? { salary } : {}),
+          ...(logo ? { logo } : {}),
         },
       ];
     });

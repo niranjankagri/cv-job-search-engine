@@ -61,6 +61,8 @@ export function htmlToText(html: string): string {
     .replace(/<[^>]+>/g, ' ');
   return decodeEntities(text)
     .replace(/[ \t\u00A0]+/g, ' ')
+    // The space that replaced a tag: "<b>Playwright</b>.", but not in "with .NET".
+    .replace(/ ([.,;:!?)])(?=\s|$)/g, '$1')
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

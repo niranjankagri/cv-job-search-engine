@@ -125,11 +125,12 @@ export function requiredYears(text: string): number | undefined {
   return years !== undefined && years >= 1 && years <= 20 ? years : undefined;
 }
 
-const cache = new Map<string, JobFeatures>();
+const cache = new Map<string, { readonly job: Job; readonly features: JobFeatures }>();
 
 export function jobFeatures(job: Job): JobFeatures {
   const cached = cache.get(job.id);
-  if (cached) return cached;
+  // A refreshed posting keeps its id but may have another text.
+  if (cached && (cached.job === job || JSON.stringify(cached.job) === JSON.stringify(job))) return cached.features;
   const text = [job.title, job.tags.join(', '), job.description].join('\n');
   const requirements = skillRequirements(job.title, job.tags, job.description);
   const skills = requirements.filter((r) => r.necessity !== 'unnecessary').map((r) => r.name);
@@ -164,6 +165,6 @@ export function jobFeatures(job: Job): JobFeatures {
     ...(writtenIn ? { writtenIn } : {}),
   };
   if (cache.size > 5000) cache.clear();
-  cache.set(job.id, features);
+  cache.set(job.id, { job, features });
   return features;
 }

@@ -154,12 +154,13 @@ describe('search', () => {
   it('asks every board, merges their jobs and reports each board', async () => {
     const http: HttpClient = async (url) => fixtureForUrl(url);
     const result = await search(createSources(), { terms: ['QA Engineer'] }, http);
-    expect(result.jobs).toHaveLength(21);
+    expect(result.jobs).toHaveLength(24);
     expect(result.outcomes.map((o) => [o.source, o.count])).toEqual([
       ['remotive', 3],
       ['jobicy', 3],
       ['remoteok', 3],
       ['remotejobs', 3],
+      ['weworkremotely', 3],
       ['arbeitnow', 6],
       ['arbeitnow-uk', 6],
       ['platsbanken', 3],

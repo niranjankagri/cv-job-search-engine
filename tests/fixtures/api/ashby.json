@@ -1,0 +1,19 @@
+{
+  "jobs": [
+    {
+      "id": "a-1",
+      "title": "Support Lead",
+      "department": "Support",
+      "employmentType": "FullTime",
+      "location": "Lisbon",
+      "workplaceType": "Hybrid",
+      "isRemote": true,
+      "jobUrl": "https://jobs.ashbyhq.com/brightdesk/a-1",
+      "publishedAt": "2026-12-17T09:00:00.000+00:00",
+      "descriptionHtml": "<p>Lead a support team.</p>",
+      "compensation": {
+        "scrapeableCompensationSalarySummary": "€45K - €55K"
+      }
+    }
+  ]
+}

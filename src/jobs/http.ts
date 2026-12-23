@@ -1,8 +1,16 @@
 /**
  * The one place that talks to the network. Sources get an HttpClient instead of calling fetch themselves, so unit
- * tests hand them recorded responses and the cache can sit in between.
+ * tests hand them recorded responses, and the cache and the retries (both HttpClients around another one) can sit in
+ * between.
  */
-export type HttpClient = (url: string) => Promise<unknown>;
+export interface HttpOptions {
+  /** Stops the request, for a search that the user has replaced by a newer one. */
+  readonly signal?: AbortSignal;
+  /** Ask the board even when a recent answer is kept. */
+  readonly fresh?: boolean;
+}
+
+export type HttpClient = (url: string, options?: HttpOptions) => Promise<unknown>;
 
 export class HttpError extends Error {
   constructor(
@@ -14,15 +22,19 @@ export class HttpError extends Error {
   }
 }
 
-/** fetch() with a timeout and a JSON body. No cookies or credentials are sent: the boards are public. */
+/**
+ * fetch() with a timeout; the body is JSON, or text for a feed (RSS). No cookies or credentials are sent: the boards
+ * are public.
+ */
 export function fetchJson(timeoutMs = 20_000, fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): HttpClient {
-  return async (url) => {
+  return async (url, { signal } = {}) => {
+    const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       credentials: 'omit',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json, application/rss+xml;q=0.9' },
     });
     if (!response.ok) throw new HttpError(url, response.status);
-    return response.json();
+    return response.headers.get('content-type')?.includes('xml') ? response.text() : response.json();
   };
 }

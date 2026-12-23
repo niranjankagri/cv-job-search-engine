@@ -8,7 +8,7 @@ import { languageMatcher, skillMatcher } from '../../knowledge';
 import { CEFR, levelIn, type LanguageLevel } from '../../knowledge/languages';
 import { COUNTRIES } from '../../knowledge/places';
 import { LEVELS, type Level } from '../../knowledge/titles';
-import type { Profile, ProfileLanguage, ProfileSkill, SourceId } from '../../model/types';
+import type { Profile, ProfileLanguage, ProfileSkill, BoardId } from '../../model/types';
 import { h } from '../dom';
 import { chipList } from './chip-list';
 
@@ -218,7 +218,7 @@ export function profileStep(controller: Controller): HTMLElement {
       h('legend', {}, 'Job boards to search'),
       SOURCE_INFO.map((info) =>
         checkbox(`source-${info.id}`, `${info.name}: ${info.description}`, state.sources.includes(info.id), (on) => {
-          const sources: SourceId[] = on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id);
+          const sources: BoardId[] = on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id);
           controller.setSources(sources);
         }),
       ),

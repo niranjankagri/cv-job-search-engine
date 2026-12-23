@@ -82,7 +82,21 @@ export interface Profile {
   readonly confidence?: Partial<Readonly<Record<ConfidenceField, Confidence>>>;
 }
 
-export type SourceId = 'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';
+/** The job boards that are searched for everyone. */
+export type BoardId =
+  'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'weworkremotely' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';
+
+/** Hiring systems that host the career pages of single companies. */
+export type CompanyPlatform = 'greenhouse' | 'ashby' | 'lever' | 'recruitee';
+
+/** A company whose career page the user added, e.g. { platform: 'greenhouse', company: 'gitlab' }. */
+export interface CompanyBoard {
+  readonly platform: CompanyPlatform;
+  readonly company: string;
+}
+
+/** "manual": a job the user typed in. */
+export type SourceId = BoardId | CompanyPlatform | 'manual';
 
 /** One posting, the same shape whichever job board it came from. */
 export interface Job {

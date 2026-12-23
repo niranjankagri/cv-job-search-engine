@@ -4,7 +4,7 @@
  * and new value of the part it shows.
  */
 import type { SourceOutcome } from '../jobs/search-service';
-import type { Job, Profile, ScoredJob, SourceId } from '../model/types';
+import type { Job, Profile, ScoredJob, BoardId } from '../model/types';
 import type { JobTarget } from '../resume/requirement';
 import type { TailoredResume } from '../resume/tailor';
 
@@ -44,7 +44,7 @@ export interface Status {
 export interface AppState {
   readonly step: Step;
   readonly profile?: Profile;
-  readonly sources: readonly SourceId[];
+  readonly sources: readonly BoardId[];
   readonly status: Status;
   readonly jobs: readonly Job[];
   readonly results: readonly ScoredJob[];

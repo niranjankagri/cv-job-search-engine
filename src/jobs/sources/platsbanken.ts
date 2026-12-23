@@ -49,6 +49,7 @@ export class PlatsbankenSource implements JobSource {
       const address = child(item, 'workplace_address');
       const country = englishCountry(str(address, 'country') || 'Sverige');
       const city = str(address, 'city') || str(address, 'municipality');
+      const expiresAt = isoDate(str(item, 'application_deadline'));
       const postedAt = isoDate(str(item, 'publication_date'));
       const jobType = str(child(item, 'working_hours_type'), 'label');
       return [
@@ -64,6 +65,7 @@ export class PlatsbankenSource implements JobSource {
           tags: [str(child(item, 'occupation'), 'label')].filter(Boolean),
           ...(postedAt ? { postedAt } : {}),
           ...(jobType ? { jobType } : {}),
+          ...(expiresAt ? { expiresAt } : {}),
         },
       ];
     });

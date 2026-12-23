@@ -1,0 +1,22 @@
+{
+  "jobs": [
+    {
+      "id": 101,
+      "title": "QA Engineer &amp; Tooling",
+      "company_name": "Nimbus Labs",
+      "absolute_url": "https://job-boards.greenhouse.io/nimbuslabs/jobs/101",
+      "location": {
+        "name": "Remote, Europe"
+      },
+      "first_published": "2026-12-18T10:00:00-04:00",
+      "updated_at": "2026-12-20T10:00:00-04:00",
+      "application_deadline": "2027-01-31T00:00:00Z",
+      "content": "&lt;p&gt;Write tests in &lt;strong&gt;Playwright&lt;/strong&gt;.&lt;/p&gt;"
+    },
+    {
+      "id": 102,
+      "title": "",
+      "absolute_url": "https://job-boards.greenhouse.io/nimbuslabs/jobs/102"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "l-1",
+    "text": "Accountant",
+    "hostedUrl": "https://jobs.lever.co/millstone/l-1",
+    "workplaceType": "on-site",
+    "country": "DE",
+    "createdAt": 1797588000000,
+    "categories": {
+      "location": "Hamburg",
+      "commitment": "Full Time",
+      "department": "Finance"
+    },
+    "descriptionPlain": "Keep our books.",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>Excel</li><li>German B2</li>"
+      }
+    ],
+    "additionalPlain": "",
+    "salaryRange": {
+      "min": 50000,
+      "max": 60000,
+      "currency": "EUR",
+      "interval": "per-year-salary"
+    }
+  }
+]

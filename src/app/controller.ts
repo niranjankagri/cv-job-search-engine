@@ -10,7 +10,7 @@ import { buildQuery } from '../jobs/query-builder';
 import { search } from '../jobs/search-service';
 import { createSources, sourceInfo } from '../jobs/source-factory';
 import { Scorer } from '../match/scorer';
-import type { Job, Profile, SourceId } from '../model/types';
+import type { Job, Profile, BoardId } from '../model/types';
 import { guessTitle, type AskedSkill, type JobTarget } from '../resume/requirement';
 import { textToLines, type Resume, type ResumeSection } from '../resume/resume';
 import { tailorResume } from '../resume/tailor';
@@ -120,7 +120,7 @@ export class Controller {
     if (this.store.get().jobs.length > 0) this.rescore();
   }
 
-  setSources(sources: readonly SourceId[]): void {
+  setSources(sources: readonly BoardId[]): void {
     this.deps.storage.saveSources(sources);
     this.store.update({ sources });
   }

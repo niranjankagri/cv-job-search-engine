@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss">
+  <channel>
+    <title>We Work Remotely</title>
+    <item>
+      <title>Harbour Books: Bookkeeper &amp; Payroll Clerk</title>
+      <region>Anywhere in the World</region>
+      <country>🇩🇪 Germany, 🇫🇷 France, and 🇮🇳 India</country>
+      <skills>Bookkeeping, Payroll, and English</skills>
+      <category>Finance</category>
+      <type>Part-Time</type>
+      <description>&lt;p&gt;&lt;strong&gt;Headquarters:&lt;/strong&gt; Lyon&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Bookkeeping for small shops&lt;/li&gt;&lt;li&gt;Payroll every month&lt;/li&gt;&lt;/ul&gt;</description>
+      <pubDate>Fri, 18 Dec 2026 10:40:24 +0000</pubDate>
+      <expires_at>Mon, 18 Jan 2027 10:40:24 +0000</expires_at>
+      <guid>https://weworkremotely.com/remote-jobs/harbour-books-bookkeeper-payroll-clerk</guid>
+      <link>https://weworkremotely.com/remote-jobs/harbour-books-bookkeeper-payroll-clerk</link>
+    </item>
+    <item>
+      <title><![CDATA[Fable & Ink: Children's Book Illustrator]]></title>
+      <region>Anywhere in the World</region>
+      <category>Design</category>
+      <type>Contract</type>
+      <description><![CDATA[<p>Draw animals and landscapes for picture books.</p>]]></description>
+      <pubDate>Wed, 16 Dec 2026 08:00:00 +0000</pubDate>
+      <link>https://weworkremotely.com/remote-jobs/fable-ink-children-s-book-illustrator</link>
+    </item>
+    <item>
+      <title>Copperline: Ruby on Rails Developer</title>
+      <region>USA Only</region>
+      <category>Back-End Programming</category>
+      <type>Full-Time</type>
+      <description>&lt;p&gt;Ruby on Rails and PostgreSQL for a billing product.&lt;/p&gt;</description>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/copperline-ruby-on-rails-developer</guid>
+      <link>https://weworkremotely.com/remote-jobs/copperline-ruby-on-rails-developer</link>
+    </item>
+  </channel>
+</rss>

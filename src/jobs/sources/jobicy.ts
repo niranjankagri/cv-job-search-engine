@@ -41,6 +41,8 @@ export class JobicySource implements JobSource {
         str(item, 'salaryCurrency'),
         str(item, 'salaryPeriod'),
       );
+      const logo = str(item, 'companyLogo');
+      const expiresAt = isoDate(str(item, 'expiryDate'));
       const jobType = strings(item, 'jobType').join(', ');
       const level = str(item, 'jobLevel');
       return [
@@ -57,6 +59,8 @@ export class JobicySource implements JobSource {
           ...(postedAt ? { postedAt } : {}),
           ...(salary ? { salary } : {}),
           ...(jobType ? { jobType } : {}),
+          ...(logo ? { logo } : {}),
+          ...(expiresAt ? { expiresAt } : {}),
         },
       ];
     });

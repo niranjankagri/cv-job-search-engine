@@ -5,7 +5,7 @@
  * field gives jobs with empty values (and a failing weekly live contract test), never a crash in the page.
  */
 import type { Job, SourceId } from '../../model/types';
-import type { HttpClient } from '../http';
+import type { HttpClient, HttpOptions } from '../http';
 
 export interface SearchQuery {
   /** Search phrases, most relevant first (titles, then top skills). Boards with keyword search use the first few. */
@@ -31,8 +31,13 @@ export interface JobSource {
 }
 
 /** Fetches every URL of the query and parses the responses. */
-export async function fetchJobs(source: JobSource, query: SearchQuery, http: HttpClient): Promise<Job[]> {
-  const bodies = await Promise.all(source.urls(query).map((url) => http(url)));
+export async function fetchJobs(
+  source: JobSource,
+  query: SearchQuery,
+  http: HttpClient,
+  options?: HttpOptions,
+): Promise<Job[]> {
+  const bodies = await Promise.all(source.urls(query).map((url) => http(url, options)));
   return bodies.flatMap((body) => source.parse(body));
 }
 

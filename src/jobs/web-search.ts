@@ -74,6 +74,23 @@ const CAREER_SITES = [
   'myworkdayjobs.com',
 ];
 
+/** Boards for remote work that a page may not search itself, but that take the search in their address. */
+const REMOTE_BOARDS: ReadonlyArray<readonly [name: string, url: (role: string) => string]> = [
+  ['DailyRemote', (role) => `https://dailyremote.com/remote-jobs?${new URLSearchParams({ search: role })}`],
+  ['EU Remote Jobs', (role) => `https://euremotejobs.com/jobs/?${new URLSearchParams({ search_keywords: role })}`],
+  ['Jobspresso', (role) => `https://jobspresso.co/remote-work/?${new URLSearchParams({ search_keywords: role })}`],
+];
+
+/** Boards that do neither: Google searches their pages. */
+const VIA_GOOGLE: ReadonlyArray<readonly [name: string, site: string, country?: string]> = [
+  ['Himalayas', 'himalayas.app/companies'],
+  ['Working Nomads', 'workingnomads.com/jobs'],
+  ['Remote Rocketship', 'remoterocketship.com'],
+  ['Wellfound', 'wellfound.com/jobs'],
+  ['Jobgether', 'jobgether.com/offer'],
+  ['Cutshort', 'cutshort.io/job', 'IN'],
+];
+
 /** Where to search: the person's home, a place they want to move to, or remote. */
 export interface SearchPlace {
   readonly label: string;
@@ -161,6 +178,16 @@ export function webSearches(
       ),
     },
   ];
+  if (remoteOnly) {
+    searches.push(
+      ...REMOTE_BOARDS.map(([name, address]) => ({ name, hint: 'remote jobs', url: address(role) })),
+      ...VIA_GOOGLE.filter(([, , only]) => !only || only === countryCode).map(([name, site]) => ({
+        name,
+        hint: 'its jobs, found through Google',
+        url: google(`"${role}" site:${site}`),
+      })),
+    );
+  }
   const national = NATIONAL[countryCode ?? ''];
   if (national)
     searches.push({

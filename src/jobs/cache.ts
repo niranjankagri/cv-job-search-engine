@@ -1,14 +1,15 @@
 /**
- * Response cache in front of the HttpClient.
+ * Response cache in front of the HttpClient (decorator).
  *
  * The boards are free and ask not to be hammered (Remotive: a few calls a day are plenty, its data is delayed
- * anyway). Changing the profile and searching again should not call them again, so every response is kept in
- * localStorage for a while, per URL, and in memory while the page is open: browsers give a site about 5 MB, less than
- * a search over all boards can bring. A full storage only means asking again after a reload, never a failed search.
+ * anyway). Changing the profile and searching again should not call them again, so every response is kept for a while,
+ * per URL: in memory while the page is open, and in the browser's storage for the next visit. In the browser that is
+ * IndexedDB (storage/indexed-db.ts), which holds far more than the 5 MB of localStorage; a full storage only means
+ * asking again after a reload, never a failed search.
  */
 import type { HttpClient } from './http';
 
-/** The part of the Web Storage API the cache needs; tests pass an in-memory version. */
+/** The part of the Web Storage API the app needs; tests pass an in-memory version. */
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -17,41 +18,75 @@ export interface KeyValueStore {
   key(index: number): string | null;
 }
 
-const PREFIX = 'cvjse:cache:';
-
-interface Entry {
+export interface CacheEntry {
   readonly savedAt: number;
   readonly body: unknown;
 }
 
+/** Where responses are kept between visits. */
+export interface ResponseCache {
+  get(url: string): Promise<CacheEntry | undefined>;
+  set(url: string, entry: CacheEntry): Promise<void>;
+  clear(): Promise<void>;
+}
+
+const PREFIX = 'cvjse:cache:';
+
+/** Responses in a KeyValueStore: for tests, and when the browser has no IndexedDB. */
+export const keyValueCache = (store: KeyValueStore): ResponseCache => ({
+  get: async (url) => {
+    try {
+      const raw = store.getItem(PREFIX + url);
+      return raw ? (JSON.parse(raw) as CacheEntry) : undefined;
+    } catch {
+      return undefined; // Unreadable entry: fetched again and overwritten.
+    }
+  },
+  set: async (url, entry) => store.setItem(PREFIX + url, JSON.stringify(entry)),
+  clear: async () => clearCache(store),
+});
+
+/** Where an answer came from, for the page: "from 14:05" or "just now". */
+export interface AnswerInfo {
+  readonly savedAt: number;
+  readonly cached: boolean;
+}
+
+export interface CacheOptions {
+  readonly onAnswer?: (url: string, info: AnswerInfo) => void;
+}
+
+export class NotCachedError extends Error {
+  constructor() {
+    super('Not in the cache');
+    this.name = 'NotCachedError';
+  }
+}
+
 export function cachedClient(
   inner: HttpClient,
-  store: KeyValueStore,
+  store: KeyValueStore | ResponseCache,
   ttlFor: (url: string) => number,
   now: () => number = Date.now,
+  { onAnswer }: CacheOptions = {},
 ): HttpClient {
-  const memory = new Map<string, Entry>();
-  return async (url) => {
-    const key = PREFIX + url;
-    const recent = memory.get(key);
-    if (recent && now() - recent.savedAt < ttlFor(url)) return recent.body;
-    const raw = store.getItem(key);
-    if (raw) {
-      try {
-        const entry = JSON.parse(raw) as Entry;
-        if (now() - entry.savedAt < ttlFor(url)) return entry.body;
-      } catch {
-        // Unreadable entry: fetch again and overwrite it.
+  const cache = 'getItem' in store ? keyValueCache(store) : store;
+  const memory = new Map<string, CacheEntry>();
+  return async (url, options) => {
+    if (!options?.fresh) {
+      const entry = memory.get(url) ?? (await cache.get(url).catch(() => undefined));
+      if (entry && now() - entry.savedAt < ttlFor(url)) {
+        memory.set(url, entry);
+        onAnswer?.(url, { savedAt: entry.savedAt, cached: true });
+        return entry.body;
       }
     }
-    const body = await inner(url);
-    const entry: Entry = { savedAt: now(), body };
-    memory.set(key, entry);
-    try {
-      store.setItem(key, JSON.stringify(entry));
-    } catch {
-      clearCache(store); // Quota full: make room for next time, this search still gets its data.
-    }
+    const body = await inner(url, options);
+    const entry: CacheEntry = { savedAt: now(), body };
+    memory.set(url, entry);
+    onAnswer?.(url, { savedAt: entry.savedAt, cached: false });
+    // Storage full: make room for next time, this search still gets its data.
+    await cache.set(url, entry).catch(() => cache.clear().catch(() => undefined));
     return body;
   };
 }

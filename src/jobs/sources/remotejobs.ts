@@ -34,6 +34,7 @@ export class RemoteJobsSource implements JobSource {
       const url = str(item, 'url');
       if (!id || !title || !url) return [];
       const place = isObject(item.location_normalization) ? str(item.location_normalization, 'work_arrangement') : '';
+      const logo = isObject(item.company) ? str(item.company, 'logo_url') : '';
       const postedAt = isoDate(str(item, 'posted_at'));
       const salary =
         str(item, 'salary_text') ||
@@ -58,11 +59,13 @@ export class RemoteJobsSource implements JobSource {
             ? 'Remote'
             : decodeEntities(str(item, 'location')) || 'Remote',
           remote: place !== 'hybrid' && place !== 'onsite',
+          ...(place === 'hybrid' || place === 'onsite' ? { arrangement: place } : {}),
           description: htmlToText(str(item, 'description')),
           tags: isObject(item.category) ? [str(item.category, 'name')].filter(Boolean) : [],
           ...(postedAt ? { postedAt } : {}),
           ...(salary ? { salary } : {}),
           ...(jobType ? { jobType } : {}),
+          ...(logo ? { logo } : {}),
         },
       ];
     });

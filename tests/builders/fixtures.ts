@@ -13,9 +13,14 @@ const API_HOSTS = {
   'jobicy.com': 'jobicy',
   'remoteok.com': 'remoteok',
   'remotejobs.org': 'remotejobs',
+  'weworkremotely.com': 'weworkremotely',
   'www.arbeitnow.com': 'arbeitnow',
   'www.arbeitnow.co.uk': 'arbeitnow-uk',
   'jobsearch.api.jobtechdev.se': 'platsbanken',
+  'boards-api.greenhouse.io': 'greenhouse',
+  'api.ashbyhq.com': 'ashby',
+  'api.lever.co': 'lever',
+  'clinicnoord.recruitee.com': 'recruitee',
 } as const;
 
 /** The recorded answer for any board URL. */
@@ -25,8 +30,10 @@ export function fixtureForUrl(url: string): unknown {
   return apiFixture(name);
 }
 
-export const apiFixture = (name: (typeof API_HOSTS)[keyof typeof API_HOSTS]): unknown =>
-  JSON.parse(readFileSync(`${root}tests/fixtures/api/${name}.json`, 'utf8'));
+export function apiFixture(name: (typeof API_HOSTS)[keyof typeof API_HOSTS]): unknown {
+  if (name === 'weworkremotely') return readFileSync(`${root}tests/fixtures/api/${name}.xml`, 'utf8');
+  return JSON.parse(readFileSync(`${root}tests/fixtures/api/${name}.json`, 'utf8'));
+}
 
 export const binaryFixture = (file: string): Uint8Array =>
   new Uint8Array(readFileSync(`${root}tests/fixtures/${file}`));
