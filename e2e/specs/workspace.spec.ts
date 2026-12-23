@@ -101,7 +101,11 @@ test.describe('pages', () => {
     await results.job(0).why.locator('summary').click();
     await results.job(0).status.selectOption({ label: 'Interview scheduled' });
     await results.filter('Country');
-    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '133%'));
+    // Wide letters too: the system font of Linux is wider than the one of Windows, so a problem shows on both.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('font-size', '133%');
+      document.body.style.setProperty('font-family', "Verdana, 'DejaVu Sans', sans-serif");
+    });
     for (const name of [...PAGES.slice(1), 'Start' as const]) {
       await app.open(name);
       // The widest parts, named when the page is too wide.

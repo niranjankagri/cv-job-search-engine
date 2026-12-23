@@ -410,3 +410,7 @@ span.company-logo {
     opacity: 0.5;
   }
 }
+/* A long word in an explanation must not push the table out of the page on a phone. */
+.breakdown td:last-child {
+  overflow-wrap: anywhere;
+}
