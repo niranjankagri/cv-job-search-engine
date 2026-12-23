@@ -74,6 +74,8 @@ export interface JobCardOptions {
   /** What was open before the card was built again. */
   readonly open?: ReadonlySet<string>;
   readonly actions: JobActions;
+  /** Optional help with this part from a language model, when the user switched it on. */
+  readonly help?: (part: 'why' | 'text') => Child;
 }
 
 function logo(url: string | undefined, company: string): HTMLElement {
@@ -212,7 +214,7 @@ export function statusSelect(
 }
 
 export function jobCard(options: JobCardOptions): HTMLElement {
-  const { result, saved, dismissed, applications, compact, showLogo, now, open, actions } = options;
+  const { result, saved, dismissed, applications, compact, showLogo, now, open, actions, help } = options;
   const { job } = result;
   const application = applications[job.id];
   const facts = [
@@ -285,9 +287,11 @@ export function jobCard(options: JobCardOptions): HTMLElement {
       h(
         'div',
         { class: 'job-more' },
-        foldable('why', 'Why this score', open, () => breakdown(result)),
+        foldable('why', 'Why this score', open, () => h('div', {}, breakdown(result), help?.('why'))),
         job.description
-          ? foldable('text', 'Job description', open, () => h('div', { class: 'description' }, job.description))
+          ? foldable('text', 'Job description', open, () =>
+              h('div', {}, h('div', { class: 'description' }, job.description), help?.('text')),
+            )
           : null,
         job.alternates?.length
           ? h(

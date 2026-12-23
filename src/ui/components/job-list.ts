@@ -7,6 +7,7 @@ import type { ScoredJob } from '../../model/types';
 import type { Application } from '../../tracker/application';
 import { h } from '../dom';
 import type { ViewContext } from '../view';
+import { assistantBox } from './assistant-box';
 import { button } from './forms';
 import { jobCard } from './job-card';
 
@@ -81,7 +82,7 @@ export class JobList {
     const dismissed = state.dismissed.includes(job.id);
     const isNew = state.fresh.has(job.id);
     const { compactCards: compact, showLogos: showLogo } = state.settings;
-    const key = [saved, dismissed, isNew, compact, showLogo].join();
+    const key = [state.assistantReady, saved, dismissed, isNew, compact, showLogo].join();
     const before = this.cards.get(job.id);
     if (
       before &&
@@ -104,6 +105,14 @@ export class JobList {
       showLogo,
       now: now(),
       open,
+      help: (part) =>
+        part === 'text'
+          ? assistantBox(controller, 'analyse-job', 'Summarise this posting', () => `${job.title}\n${job.description}`)
+          : assistantBox(controller, 'compare-role', 'Compare the work with my profile', () => {
+              const { profile } = controller.store.get();
+              const own = [profile?.titles.join(', '), profile?.skills.map((s) => s.name).join(', ')].join('\n');
+              return `Profile:\n${own}\n\nPosting:\n${job.title}\n${job.description}`;
+            }),
       actions: {
         onSave: () => controller.toggleSaved(job),
         onResume: () => controller.createResumeForJob(job),

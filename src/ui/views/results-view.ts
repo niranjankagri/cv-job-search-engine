@@ -172,7 +172,19 @@ export const resultsView: ViewFactory = (context) => {
       if (changed(s, before, 'outcomes', 'search')) showBoards(s);
       if (changed(s, before, 'filters', 'presets', 'saved')) panel.update(s);
       if (
-        changed(s, before, 'results', 'filters', 'saved', 'dismissed', 'applications', 'settings', 'search', 'fresh') ||
+        changed(
+          s,
+          before,
+          'results',
+          'filters',
+          'saved',
+          'dismissed',
+          'applications',
+          'settings',
+          'search',
+          'fresh',
+          'assistantReady',
+        ) ||
         (s.outcomes !== before.outcomes && s.results.length === 0)
       )
         showList(s);
