@@ -93,6 +93,35 @@ test.describe('pages', () => {
       await check('application');
     });
 
+  test('a third larger text still fits on a phone @mobile', async ({ cv, profile, results, app, tracker, page }) => {
+    await page.setViewportSize({ width: 412, height: 900 });
+    await cv.useSample('software-tester');
+    await profile.setPreference('Open to relocating abroad', true);
+    await profile.findJobs();
+    await results.job(0).why.locator('summary').click();
+    await results.job(0).status.selectOption({ label: 'Interview scheduled' });
+    await results.filter('Country');
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '133%'));
+    for (const name of [...PAGES.slice(1), 'Start' as const]) {
+      await app.open(name);
+      // The widest parts, named when the page is too wide.
+      const wide = await page.evaluate(() =>
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth
+          ? []
+          : [...document.querySelectorAll('main *')]
+              .filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth)
+              .map((e) => `${e.tagName} ${e.className} ${e.id}`)
+              .slice(0, 5),
+      );
+      expect.soft(wide, name).toEqual([]);
+    }
+    await app.open('Application Tracker');
+    await tracker.show('Board');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+      0,
+    );
+  });
+
   for (const width of [768, 1024, 1920])
     test(`nothing is cut off at ${width} pixels`, async ({ cv, profile, results, app, page }) => {
       await page.setViewportSize({ width, height: 900 });

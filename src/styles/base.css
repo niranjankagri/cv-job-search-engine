@@ -430,3 +430,12 @@ label.check + .field,
 .panel + .panel {
   margin-top: 0.85rem;
 }
+/* A list with a long option (a job's title) must not be wider than its row. */
+.toolbar > *,
+.dashboard-filters > * {
+  min-width: 0;
+  max-width: 100%;
+}
+select {
+  max-width: 100%;
+}
