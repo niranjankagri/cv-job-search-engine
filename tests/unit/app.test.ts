@@ -75,7 +75,7 @@ describe('controller: CV -> profile -> jobs', () => {
     await controller.findJobs();
     const state = controller.store.get();
     expect(state.status).toEqual({ kind: 'idle', message: 'Jobicy did not answer; showing the other boards.' });
-    expect(state.results.length).toBe(18);
+    expect(state.results.length).toBe(21);
   });
 
   it('error status when every board fails', async () => {

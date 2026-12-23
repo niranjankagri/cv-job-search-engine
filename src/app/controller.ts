@@ -1,70 +1,137 @@
 /**
- * Everything the user can do, as methods. The UI calls these and never talks to the parser, the job boards or
- * storage itself, so the whole flow (CV -> profile -> search -> ranked jobs) can be tested without a browser.
+ * Everything the user can do. The UI calls these methods and never talks to the parser, the job boards or storage
+ * itself, so the whole flow (CV -> profile -> search -> ranked jobs -> documents -> application) can be tested without
+ * a browser. The work is done in one class per topic (app/actions); this class connects them and is the only one the
+ * UI knows.
  */
+import { askAssistant, type AssistantResult, type AssistantTask, type TextAssistant } from '../ai/assistant';
 import { parseProfile } from '../cv/profile-parser';
 import { extractText } from '../cv/text-extractor';
-import { cachedClient } from '../jobs/cache';
+import { keyValueCache, type ResponseCache } from '../jobs/cache';
 import type { HttpClient } from '../jobs/http';
-import { buildQuery } from '../jobs/query-builder';
-import { search } from '../jobs/search-service';
-import { createSources, sourceInfo } from '../jobs/source-factory';
 import { Scorer } from '../match/scorer';
-import type { Job, Profile, BoardId } from '../model/types';
-import { guessTitle, type AskedSkill, type JobTarget } from '../resume/requirement';
-import { textToLines, type Resume, type ResumeSection } from '../resume/resume';
-import { tailorResume } from '../resume/tailor';
+import type { BoardId, Job, Profile } from '../model/types';
+import type { AskedSkill, JobTarget } from '../resume/requirement';
+import type { Resume } from '../resume/resume';
+import { MemoryTable, type Table } from '../storage/indexed-db';
+import type { ActionContext } from './actions/context';
+import { DataActions } from './actions/data-actions';
+import { LetterActions } from './actions/letter-actions';
+import { RESUME_DRAFT, ResumeActions, targetOf } from './actions/resume-actions';
+import { SearchActions } from './actions/search-actions';
+import { TrackerActions } from './actions/tracker-actions';
+import { CURRENT_CV, DocumentStore, type StoredDocument } from './documents';
+import type { Filters } from './filters';
 import type { AppStorage } from './storage';
-import { DEFAULT_FILTERS, Store, type AppState, type Filters } from './store';
+import { Store, type AppState, type Step } from './store';
 
 export interface ControllerDeps {
   readonly storage: AppStorage;
-  /** Network access, without cache (the controller adds the cache). */
+  /** Network access, without cache and retries (the search adds them). */
   readonly http: HttpClient;
   readonly scorer?: Scorer;
   /** Reads a bundled sample CV by name. */
   readonly loadSample: (name: string) => Promise<string>;
   readonly now?: () => Date;
+  /** Where the boards' answers and the user's documents are kept; without them, in the storage and in memory. */
+  readonly cache?: ResponseCache;
+  readonly documents?: Table<StoredDocument>;
+  /** Optional language model for wording. */
+  readonly assistant?: TextAssistant;
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 export function initialState(storage: AppStorage): AppState {
-  const profile = storage.loadProfile();
+  const profile = storage.load('profile');
+  const searchedAt = storage.load('searchedAt');
   return {
     step: profile ? 'profile' : 'cv',
     ...(profile ? { profile } : {}),
-    sources: storage.loadSources(),
+    ...(searchedAt ? { searchedAt } : {}),
+    profiles: storage.load('profiles'),
+    sources: storage.load('sources'),
+    companies: storage.load('companies'),
     status: { kind: 'idle', message: '' },
     jobs: [],
+    fresh: new Set(),
+    seen: storage.load('seen'),
     results: [],
     outcomes: [],
-    filters: DEFAULT_FILTERS,
-    saved: storage.loadSaved(),
+    filters: storage.load('filters'),
+    presets: storage.load('presets'),
+    saved: storage.load('saved'),
+    dismissed: storage.load('dismissed'),
+    applications: storage.load('applications'),
+    settings: storage.load('settings'),
+    documents: [],
+    interviewNotes: storage.load('interview'),
+    assistantReady: false,
   };
 }
 
+/** Pages that make no sense before there is a profile. */
+const NEEDS_PROFILE: readonly Step[] = ['profile', 'results', 'resume', 'letter', 'interview'];
+
+const storageMessage = (error: unknown): string =>
+  error instanceof Error && /quota/i.test(`${error.name} ${error.message}`)
+    ? 'Your browser\u2019s storage is full, so the last change is only kept until you close the page. Delete old versions in Settings, or save a backup.'
+    : 'Your browser did not store the last change. It is kept until you close the page; save a backup in Settings.';
+
 export class Controller {
   readonly store: Store;
-  private readonly scorer: Scorer;
-  private http: HttpClient;
+  readonly search: SearchActions;
+  readonly tracker: TrackerActions;
+  readonly resumes: ResumeActions;
+  readonly letters: LetterActions;
+  readonly data: DataActions;
+  private readonly documents: DocumentStore;
   private readonly now: () => Date;
 
   constructor(private readonly deps: ControllerDeps) {
-    this.store = new Store(initialState(deps.storage));
+    const { storage } = deps;
+    this.store = new Store(initialState(storage));
     this.now = deps.now ?? (() => new Date());
-    this.scorer = deps.scorer ?? new Scorer(undefined, this.now);
-    this.http = this.freshHttp();
+    const onError = (error: unknown) => this.fail(storageMessage(error));
+    storage.onError = onError;
+    this.documents = new DocumentStore(
+      deps.documents ?? new MemoryTable(),
+      () => this.store.get().settings.keepDocuments,
+      onError,
+    );
+    const context: ActionContext = {
+      store: this.store,
+      storage,
+      documents: this.documents,
+      now: this.now,
+      busy: (message) => this.busy(message),
+      fail: (message) => this.fail(message),
+      say: (message) => this.store.update({ status: { kind: 'idle', message } }),
+      goTo: (step) => this.goTo(step),
+    };
+    const scorer = deps.scorer ?? new Scorer(undefined, this.now, () => this.store.get().settings.weights);
+    const cache = deps.cache ?? keyValueCache(storage.keyValueStore);
+    this.search = new SearchActions(context, deps.http, cache, scorer, deps.wait);
+    this.tracker = new TrackerActions(context);
+    this.resumes = new ResumeActions(context, (profile) => this.updateProfile(profile));
+    this.letters = new LetterActions(context);
+    this.data = new DataActions(context, () => this.search.rescore());
     // Saved jobs are on the page at once, without a new search.
-    if (Object.keys(this.store.get().saved).length > 0) this.rescore();
+    if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
   }
 
-  private freshHttp(): HttpClient {
-    // Each board has its own cache time; responses are matched to their board by host name.
-    const ttlByHost = new Map(
-      createSources().map((s) => [new URL(s.urls({ terms: ['x'] })[0] ?? 'http://x').host, s.info.cacheMs]),
-    );
-    const ttl = (url: string) => ttlByHost.get(new URL(url).host) ?? 3_600_000;
-    return cachedClient(this.deps.http, this.deps.storage.keyValueStore, ttl);
+  /** Brings back what an earlier visit left: kept documents, and the last results. */
+  async restore(): Promise<void> {
+    await this.documents.load();
+    const list = this.documents.list();
+    const cv = list.find((d) => d.id === CURRENT_CV);
+    if (list.length > 0) this.store.update({ documents: list });
+    if (cv?.kind === 'cv' && !this.store.get().cvText) this.store.update({ cvText: cv.text });
+    if (!this.store.get().resume) this.resumes.openVersion(RESUME_DRAFT, true);
+    await this.checkAssistant();
+    await this.search.restore();
   }
+
+  // ---- CV and profile ----
 
   /**
    * CV text (pasted, or read from a file) -> profile, then the profile step; or straight to the resume when the user
@@ -76,23 +143,23 @@ export class Controller {
       return;
     }
     const profile = parseProfile(text, this.now());
-    this.deps.storage.saveProfile(profile);
+    this.deps.storage.save('profile', profile);
+    this.resumes.reset();
     this.store.update({
       profile,
       cvText: text,
       resume: undefined,
+      letter: undefined,
       step: 'profile',
       status: { kind: 'idle', message: '' },
       results: [],
       jobs: [],
+      outcomes: [],
     });
+    this.data.keepCv(CURRENT_CV, 'Current CV', text);
+    if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
     const target = this.store.get().pendingTarget;
     if (target && (target.text.trim() || target.title.trim())) this.createResume(target);
-  }
-
-  /** The job for the next resume, typed before the CV is there. Kept in memory until the CV is read. */
-  setPendingTarget(target: JobTarget | undefined): void {
-    this.store.update({ pendingTarget: target });
   }
 
   async readCvFile(file: File): Promise<void> {
@@ -114,149 +181,79 @@ export class Controller {
   }
 
   /** The user edited the profile. Results on screen are re-scored at once (no new search). */
-  updateProfile(profile: Profile): void {
-    this.deps.storage.saveProfile(profile);
+  updateProfile(changed: Profile): void {
+    const profile = DataActions.withoutConfidence(this.store.get().profile, changed);
+    this.deps.storage.save('profile', profile);
     this.store.update({ profile });
-    if (this.store.get().jobs.length > 0) this.rescore();
+    if (this.store.get().results.length > 0) this.search.rescore();
   }
 
+  // ---- The actions the UI uses most, under short names ----
+
+  findJobs(options?: { fresh?: boolean }): Promise<void> {
+    return this.search.findJobs(options);
+  }
   setSources(sources: readonly BoardId[]): void {
-    this.deps.storage.saveSources(sources);
-    this.store.update({ sources });
+    this.search.setSources(sources);
   }
-
-  async findJobs(): Promise<void> {
-    const { profile, sources } = this.store.get();
-    if (!profile) return;
-    if (sources.length === 0) {
-      this.fail('Choose at least one job board.');
-      return;
-    }
-    this.busy(`Searching ${sources.map((id) => sourceInfo(id).name).join(', ')} ...`);
-    const result = await search(createSources(sources), buildQuery(profile), this.http, (answered) =>
-      this.busy(`Searching: ${answered} of ${sources.length} job boards answered ...`),
-    );
-    this.store.update({ jobs: result.jobs, outcomes: result.outcomes, step: 'results' });
-    this.rescore();
-    const failed = result.outcomes.filter((o) => o.error);
-    const message = failed.length
-      ? `${failed.map((o) => o.name).join(', ')} did not answer; showing the other boards.`
-      : '';
-    this.store.update({ status: { kind: failed.length === result.outcomes.length ? 'error' : 'idle', message } });
-  }
-
-  rescore(): void {
-    const { profile, jobs, saved } = this.store.get();
-    if (!profile) return;
-    // Saved jobs stay visible in "Saved" even when a new search no longer returns them.
-    const all = [...jobs, ...Object.values(saved).filter((job) => !jobs.some((j) => j.id === job.id))];
-    this.store.update({ results: this.scorer.scoreAll(all, profile) });
-  }
-
-  toggleSaved(job: Job): void {
-    const saved = { ...this.store.get().saved };
-    if (saved[job.id]) delete saved[job.id];
-    else saved[job.id] = job;
-    this.deps.storage.saveSaved(saved);
-    this.store.update({ saved });
-  }
-
   setFilters(change: Partial<Filters>): void {
-    this.store.update((state) => ({ filters: { ...state.filters, ...change } }));
+    this.search.setFilters(change);
   }
-
-  /** Resume from a pasted description on the first page: at once when the CV is known, otherwise once it is read. */
+  toggleSaved(job: Job): void {
+    this.tracker.toggleSaved(job);
+  }
+  setPendingTarget(target: JobTarget | undefined): void {
+    this.resumes.setPendingTarget(target);
+  }
   requestResume(target: JobTarget): void {
-    if (!target.text.trim()) {
-      this.fail('Paste the job description first.');
-      return;
-    }
-    if (this.store.get().cvText) {
-      this.createResume(target);
-      return;
-    }
-    this.store.update({
-      pendingTarget: target,
-      status: { kind: 'idle', message: 'Now choose your CV: the resume is written as soon as it is read.' },
-    });
+    this.resumes.request(target);
   }
-
-  /** Resume for a posting from the results. */
   createResumeForJob(job: Job): void {
-    this.createResume({
-      title: job.title,
-      company: job.company,
-      text: [job.tags.join(', '), job.description].join('\n'),
-    });
+    this.createResume(targetOf(job));
   }
-
-  /** Resume for any job: the CV rebuilt around what `target` asks for. Replaces the current draft. */
   createResume(target: JobTarget): void {
-    const { profile, cvText, resume } = this.store.get();
-    if (!profile) return;
-    if (!cvText) {
-      // After a reload the profile is still here but the CV is not: the resume step asks for it, and the job is kept.
-      this.setPendingTarget(target);
-      this.goTo('resume');
-      return;
-    }
-    if (!target.text.trim() && !target.title.trim()) {
-      this.fail('Paste the job description first.');
-      return;
-    }
-    const job = target.title.trim() ? target : { ...target, title: guessTitle(target.text) ?? '' };
-    this.store.update({
-      pendingTarget: undefined,
-      resume: { target: job, ...tailorResume(cvText, profile, job), revision: (resume?.revision ?? 0) + 1 },
-      step: 'resume',
-      status: { kind: 'idle', message: '' },
-    });
+    this.resumes.create(target);
   }
-
   editResume(change: Partial<Omit<Resume, 'sections'>>): void {
-    this.changeDraft((resume) => ({ ...resume, ...change }));
+    this.resumes.edit(change);
   }
-
   editResumeSection(index: number, text: string): void {
-    this.changeDraft((resume) => ({
-      ...resume,
-      sections: resume.sections.map((s, i) => (i === index ? { ...s, lines: textToLines(text, s.lines) } : s)),
-    }));
+    this.resumes.editSection(index, text);
+  }
+  confirmSkill(skill: AskedSkill): void {
+    this.resumes.confirmSkill(skill);
   }
 
-  /** The user says they do have a skill the job asks for: it joins the profile and the resume's skills. */
-  confirmSkill({ name, label }: AskedSkill): void {
-    const { profile, resume } = this.store.get();
-    if (!profile || !resume) return;
-    if (!profile.skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-      this.updateProfile({ ...profile, skills: [...profile.skills, { name, core: false, source: 'user' }] });
-    }
-    this.changeDraft((current) => {
-      const index = current.sections.findIndex((s) => s.kind === 'skills');
-      const section: ResumeSection = current.sections[index] ?? { kind: 'skills', heading: 'Skills', lines: [] };
-      const [first, ...rest] = section.lines;
-      const text = first ? `${first.text}, ${label}` : label;
-      const changed: ResumeSection = { ...section, lines: [{ kind: first?.kind ?? 'text', text }, ...rest] };
-      if (index < 0) return { ...current, sections: [changed, ...current.sections] };
-      return { ...current, sections: current.sections.map((s, i) => (i === index ? changed : s)) };
-    }, true);
+  // ---- Optional language model ----
+
+  get assistant(): TextAssistant | undefined {
+    return this.deps.assistant;
   }
 
-  private changeDraft(change: (resume: Resume) => Resume, rebuildEditor = false): void {
-    const draft = this.store.get().resume;
-    if (!draft) return;
-    const revision = draft.revision + (rebuildEditor ? 1 : 0);
-    this.store.update({ resume: { ...draft, resume: change(draft.resume), revision } });
+  async checkAssistant(): Promise<void> {
+    const on = this.store.get().settings.useAssistant;
+    const ready = on && !!(await this.deps.assistant?.isAvailable().catch(() => false));
+    if (ready !== this.store.get().assistantReady) this.store.update({ assistantReady: ready });
   }
 
-  goTo(step: AppState['step']): void {
-    if (step !== 'cv' && !this.store.get().profile) return;
+  /** Never used before the user switched it on. */
+  async ask(task: AssistantTask, input: string): Promise<AssistantResult> {
+    const allowed = this.store.get().settings.useAssistant ? this.deps.assistant : undefined;
+    return askAssistant(allowed, task, input);
+  }
+
+  // ---- Pages and messages ----
+
+  goTo(step: Step): void {
+    if (NEEDS_PROFILE.includes(step) && !this.store.get().profile) return;
     this.store.update({ step, status: { kind: 'idle', message: '' } });
   }
 
   forgetEverything(): void {
     this.deps.storage.forgetEverything();
-    this.http = this.freshHttp();
+    this.resumes.reset();
+    void this.search.reset();
+    void this.documents.clear();
     this.store.replace({ ...initialState(this.deps.storage), step: 'cv' });
   }
 
