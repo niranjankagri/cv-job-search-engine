@@ -7,6 +7,7 @@
 import { isSoftSkill, skillMatcher, titleMatcher } from '../knowledge';
 import { TermMatcher } from '../knowledge/term-matcher';
 import { requiredYears } from '../match/job-features';
+import { skillRequirements, type Necessity } from '../match/requirements';
 import type { Profile } from '../model/types';
 import { resumeToText, type Resume } from './resume';
 
@@ -44,6 +45,8 @@ export interface Requirement {
   /** Skills the job names, in its order: dictionary skills, then the profile's own unlisted ones. */
   readonly skills: readonly AskedSkill[];
   readonly years?: number;
+  /** How much the job needs each skill, by name. Skills it says are not needed are not in `skills` at all. */
+  readonly necessity: Readonly<Record<string, Necessity>>;
 }
 
 /**
@@ -67,8 +70,14 @@ export const customSkills = (profile: Profile): string[] =>
 export function readRequirement(target: JobTarget, profile: Profile): Requirement {
   const years = requiredYears(target.text);
   const found = skillWordings(`${target.title}\n${target.text}`, customSkills(profile));
+  const necessity = Object.fromEntries(
+    skillRequirements(target.title, [], target.text).map((r) => [r.name, r.necessity] as const),
+  );
   return {
-    skills: [...found].map(([name, words]) => ({ name, label: words[0] ?? name })),
+    necessity,
+    skills: [...found]
+      .filter(([name]) => necessity[name] !== 'unnecessary')
+      .map(([name, words]) => ({ name, label: words[0] ?? name })),
     ...(years ? { years } : {}),
   };
 }

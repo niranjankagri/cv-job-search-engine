@@ -117,6 +117,36 @@ function skillLines(profile: Profile, matching: readonly string[], words: (name:
     .map((group) => ({ kind: 'text', text: list(group.flatMap(words)) }));
 }
 
+const contactLines = (sections: readonly Section[], profile: Profile): string[] =>
+  headerLines(sections).filter((line) => line !== profile.name && parseHeadline(line) !== profile.headline);
+
+/** The CV as a resume, nothing tailored: the master resume, and what a tailored one is compared with. */
+export function originalResume(cvText: string, profile: Profile): Resume {
+  const sections = splitSections(cvText);
+  const linesOf = (kind: SectionKind, found: readonly Section[]) =>
+    (kind === 'experience' ? experienceLines : plainLines)(found.flatMap((s) => s.lines));
+  const make = (kind: SectionKind, found: readonly Section[], fallback: string): ResumeSection => ({
+    kind,
+    heading: headingOf(found, fallback),
+    lines: linesOf(kind, found),
+  });
+  return {
+    name: profile.name ?? '',
+    headline: profile.headline,
+    contact: contactLines(sections, profile),
+    sections: [
+      ...ORDER.map(([kind, fallback]) =>
+        make(
+          kind,
+          sections.filter((s) => s.kind === kind),
+          fallback,
+        ),
+      ),
+      ...sections.filter((s) => s.kind === 'other').map((s) => make('other', [s], 'More')),
+    ].filter((s) => s.lines.length > 0),
+  };
+}
+
 export function tailorResume(cvText: string, profile: Profile, target: JobTarget): TailoredResume {
   const sections = splitSections(cvText);
   const requirement = readRequirement(target, profile);
@@ -186,14 +216,13 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
   // Everything else the CV has (awards, volunteering, ...) follows under its own heading.
   const other = sections.filter((s) => s.kind === 'other').map((s) => make('other', [s], 'More'));
 
-  const header = headerLines(sections);
   return {
     requirement,
     changes,
     resume: {
       name: profile.name ?? '',
       headline,
-      contact: header.filter((line) => line !== profile.name && parseHeadline(line) !== profile.headline),
+      contact: contactLines(sections, profile),
       sections: [...named, ...other].filter((s) => s.lines.length > 0),
     },
   };
