@@ -46,10 +46,16 @@ function headingOf(sections: readonly Section[], fallback: string): string {
 /** One of the person's own titles, when the job's title names it and their headline does not. */
 function chooseHeadline(profile: Profile, jobTitle: string): string {
   const wanted = jobTitle.toLowerCase();
-  const names = new Set(titleMatcher().find(jobTitle).map((hit) => hit.name.toLowerCase()));
+  const names = new Set(
+    titleMatcher()
+      .find(jobTitle)
+      .map((hit) => hit.name.toLowerCase()),
+  );
   const current = profile.headline.toLowerCase();
   const fits = (title: string) => names.has(title) || wanted.includes(title);
-  const headlineTitles = titleMatcher().find(profile.headline).map((hit) => hit.name.toLowerCase());
+  const headlineTitles = titleMatcher()
+    .find(profile.headline)
+    .map((hit) => hit.name.toLowerCase());
   if (headlineTitles.some(fits)) return profile.headline;
   const own = profile.titles.find((title) => fits(title.toLowerCase()) && !current.includes(title.toLowerCase()));
   return own ?? (profile.headline || (profile.titles[0] ?? ''));
@@ -83,7 +89,13 @@ export function orderBullets(lines: readonly ResumeLine[], relevance: (text: str
 function cvWords(cvText: string, sections: readonly Section[], profile: Profile, requirement: Requirement) {
   const own = customSkills(profile);
   const anywhere = skillWordings(cvText, own);
-  const inSection = skillWordings(sections.filter((s) => s.kind === 'skills').flatMap((s) => s.lines).join('\n'), own);
+  const inSection = skillWordings(
+    sections
+      .filter((s) => s.kind === 'skills')
+      .flatMap((s) => s.lines)
+      .join('\n'),
+    own,
+  );
   const label = new Map(requirement.skills.map((s) => [s.name.toLowerCase(), s.label.toLowerCase()]));
   return (name: string): string[] => {
     const all = anywhere.get(name) ?? [name];
@@ -118,7 +130,9 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
 
   const headline = chooseHeadline(profile, target.title);
   if (headline !== profile.headline && profile.headline) {
-    changes.push(`Headline: "${headline}", one of your own titles, because the job's title names it (was "${profile.headline}")`);
+    changes.push(
+      `Headline: "${headline}", one of your own titles, because the job's title names it (was "${profile.headline}")`,
+    );
   }
 
   const build: Partial<Record<SectionKind, (own: readonly Section[]) => ResumeLine[]>> = {
@@ -130,7 +144,10 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
       // The added sentence is English, so a CV in another language goes without it.
       if (writtenLanguage(cvText)) return summary;
       const mentioned = skillWordings(lines.map((l) => l.text).join('\n'), own);
-      const extra = matching.filter((s) => !mentioned.has(s)).slice(0, 6).map((s) => words(s)[0] ?? s);
+      const extra = matching
+        .filter((s) => !mentioned.has(s))
+        .slice(0, 6)
+        .map((s) => words(s)[0] ?? s);
       if (extra.length === 0) return summary;
       changes.push(`Summary: added your matching skills it did not name (${list(extra)})`);
       const sentence = `Relevant skills for this role: ${list(extra)}.`;
@@ -138,7 +155,8 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
     },
     skills: () => {
       const lines = skillLines(profile, matching, words);
-      if (matching.length) changes.push(`Skills: what the job asks for comes first (${matching.length} of your skills)`);
+      if (matching.length)
+        changes.push(`Skills: what the job asks for comes first (${matching.length} of your skills)`);
       return lines;
     },
     experience: (found) => experienceLines(found.flatMap((s) => s.lines)),
@@ -158,7 +176,13 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
     return { kind, heading: headingOf(found, fallback), lines: ordered };
   };
 
-  const named = ORDER.map(([kind, fallback]) => make(kind, sections.filter((s) => s.kind === kind), fallback));
+  const named = ORDER.map(([kind, fallback]) =>
+    make(
+      kind,
+      sections.filter((s) => s.kind === kind),
+      fallback,
+    ),
+  );
   // Everything else the CV has (awards, volunteering, ...) follows under its own heading.
   const other = sections.filter((s) => s.kind === 'other').map((s) => make('other', [s], 'More'));
 

@@ -13,7 +13,9 @@ export class ExcludeRule implements ScoringRule {
 
   evaluate({ features, index }: RuleContext): RuleResult {
     const word = index.profile.excludeWords.find((w) =>
-      w.trim() ? new RegExp(`(?<![\\p{L}\\p{N}])${escape(w.trim())}(?![\\p{L}\\p{N}])`, 'iu').test(features.text) : false,
+      w.trim()
+        ? new RegExp(`(?<![\\p{L}\\p{N}])${escape(w.trim())}(?![\\p{L}\\p{N}])`, 'iu').test(features.text)
+        : false,
     );
     return word
       ? { rule: this.name, points: 0, max: 0, reasons: [{ kind: 'info', text: `Contains "${word}"` }], excluded: true }

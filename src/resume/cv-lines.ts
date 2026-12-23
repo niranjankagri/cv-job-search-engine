@@ -40,7 +40,9 @@ function findEntryLines(lines: readonly string[]): Map<number, 'entry' | 'detail
     return line !== undefined && !isMarked(line) && !kinds.has(i) && !hasDateRange(line);
   };
   const isDateOnly = (line: string) => withoutDateRanges(line).replace(/[^\p{L}]/gu, '').length < 4;
-  const dateLines = lines.flatMap((line, i) => (!isMarked(line) && line.length <= 120 && hasDateRange(line) ? [i] : []));
+  const dateLines = lines.flatMap((line, i) =>
+    !isMarked(line) && line.length <= 120 && hasDateRange(line) ? [i] : [],
+  );
   // Some CVs put the dates above the title: then the first job starts with its dates.
   const datesFirst = dateLines[0] === 0 && isDateOnly(lines[0] ?? '');
 

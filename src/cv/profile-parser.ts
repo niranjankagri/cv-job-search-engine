@@ -75,7 +75,10 @@ export function skillItems(lines: readonly string[]): string[] {
   for (const line of lines) {
     const content = line.replace(/^[•\-*–·▪●◦]\s*/, '').replace(/^[^:]{2,30}:\s*/, '');
     for (const part of content.split(/\s*[,;|•·]\s*|\s+-\s+/)) {
-      const item = part.replace(/\(.*?\)/g, '').replace(/[.:]+$/, '').trim();
+      const item = part
+        .replace(/\(.*?\)/g, '')
+        .replace(/[.:]+$/, '')
+        .trim();
       const words = item.split(/\s+/).length;
       if (item.length >= 2 && item.length <= 40 && words <= 4 && !/\d{4}/.test(item)) items.push(item);
     }
@@ -87,8 +90,16 @@ function findSkills(text: string, sections: readonly Section[], headline: string
   const sectionLines = linesOf(sections, 'skills');
   const sectionText = sectionLines.join('\n');
   const prominent = [headline, ...linesOf(sections, 'summary')].join('\n');
-  const inSection = new Set(skillMatcher().find(sectionText).map((hit) => hit.name));
-  const inProminent = new Set(skillMatcher().find(prominent).map((hit) => hit.name));
+  const inSection = new Set(
+    skillMatcher()
+      .find(sectionText)
+      .map((hit) => hit.name),
+  );
+  const inProminent = new Set(
+    skillMatcher()
+      .find(prominent)
+      .map((hit) => hit.name),
+  );
 
   const skills = new Map<string, ProfileSkill>();
   for (const hit of skillMatcher().find(text)) {
@@ -142,7 +153,10 @@ function findLocation(header: readonly string[], name?: string): { city?: string
 /** Level from years of experience, raised (never lowered) by the level of the most relevant title. */
 export function levelFrom(years: number, titles: readonly string[]): Level {
   const byYears: Level = years < 3 ? 'junior' : years < 6 ? 'mid' : 'senior';
-  const byTitle = titles.slice(0, 2).map(levelOfTitle).find((level) => level !== undefined);
+  const byTitle = titles
+    .slice(0, 2)
+    .map(levelOfTitle)
+    .find((level) => level !== undefined);
   if (byTitle && LEVELS.indexOf(byTitle) > LEVELS.indexOf(byYears)) return byTitle;
   return byYears;
 }
@@ -155,7 +169,12 @@ export function parseProfile(text: string, today: Date = new Date()): Profile {
   const titles = findTitles(headline, sections);
   const experience = linesOf(sections, 'experience').join('\n');
   // No experience heading found: read dates from everything except education.
-  const datesText = experience || sections.filter((s) => s.kind !== 'education').flatMap((s) => s.lines).join('\n');
+  const datesText =
+    experience ||
+    sections
+      .filter((s) => s.kind !== 'education')
+      .flatMap((s) => s.lines)
+      .join('\n');
   const years = yearsOfExperience(datesText, today);
   return {
     ...(name ? { name } : {}),

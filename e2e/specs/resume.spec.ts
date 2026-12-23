@@ -3,7 +3,14 @@ import { docxToText } from '../../src/cv/docx';
 import { expect, test } from '../support/app-fixture';
 
 test.describe('resume for a job', () => {
-  test('from a job card: tailored, editable, downloaded as Word with the edits @mobile', async ({ cv, profile, results, resume, boards, consoleErrors }) => {
+  test('from a job card: tailored, editable, downloaded as Word with the edits @mobile', async ({
+    cv,
+    profile,
+    results,
+    resume,
+    boards,
+    consoleErrors,
+  }) => {
     await cv.useSample('software-tester');
     await profile.findJobs();
     const searches = boards.requests.length;
@@ -42,7 +49,13 @@ test.describe('resume for a job', () => {
     await expect(resume.matchHeading).toBeFocused();
   });
 
-  test('a job description first, then the CV: straight to the resume @mobile', async ({ cv, resume, page, boards, consoleErrors }) => {
+  test('a job description first, then the CV: straight to the resume @mobile', async ({
+    cv,
+    resume,
+    page,
+    boards,
+    consoleErrors,
+  }) => {
     await cv.requestResume('Senior Nurse, Intensive Care\nPatient care, wound care and Salesforce.');
     await expect(page.getByTestId('status')).toContainText('Now choose your CV');
     await expect(cv.fileInput).toBeFocused();
@@ -82,10 +95,17 @@ test.describe('resume for a job', () => {
 
     await page.emulateMedia({ media: 'print' });
     await expect(resume.preview).toBeVisible();
-    for (const hidden of [resume.heading, resume.matchHeading, resume.field('Name'), page.getByTestId('forget')]) await expect(hidden).toBeHidden();
+    for (const hidden of [resume.heading, resume.matchHeading, resume.field('Name'), page.getByTestId('forget')])
+      await expect(hidden).toBeHidden();
   });
 
-  test('after a reload the job is kept while the CV is chosen again', async ({ cv, profile, results, resume, page }) => {
+  test('after a reload the job is kept while the CV is chosen again', async ({
+    cv,
+    profile,
+    results,
+    resume,
+    page,
+  }) => {
     await cv.useSample('nurse');
     await profile.findJobs();
     await results.job(0).saveButton.click();

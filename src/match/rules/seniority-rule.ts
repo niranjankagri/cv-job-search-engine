@@ -24,7 +24,10 @@ export class SeniorityRule implements ScoringRule {
         reasons.push({ kind: 'plus', text: `A ${features.level} role, as your level` });
       } else if (Math.abs(gap) === 1) {
         points = 5;
-        reasons.push({ kind: 'info', text: `A ${features.level} role: one step ${gap > 0 ? 'up' : 'down'} from ${mine}` });
+        reasons.push({
+          kind: 'info',
+          text: `A ${features.level} role: one step ${gap > 0 ? 'up' : 'down'} from ${mine}`,
+        });
       } else if (features.level === 'intern' && LEVELS.indexOf(mine) >= LEVELS.indexOf('mid')) {
         points = -15;
         reasons.push({ kind: 'warning', text: `An internship or trainee role, you are ${mine}` });

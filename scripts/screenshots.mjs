@@ -22,10 +22,21 @@ await page.screenshot({ path: 'docs/images/results.png' });
 
 const status = await page.getByTestId('status').textContent();
 const count = await page.getByTestId('result-count').textContent();
-const top = await page.locator('[data-testid="job"]').evaluateAll((jobs) =>
-  jobs.slice(0, 8).map((j) => `${j.querySelector('.number')?.textContent} ${j.querySelector('h3')?.textContent} | ${j.querySelector('.facts')?.textContent}`),
-);
-await page.locator('[data-testid="job"]').first().getByRole('button', { name: /^Create resume/ }).click();
+const top = await page
+  .locator('[data-testid="job"]')
+  .evaluateAll((jobs) =>
+    jobs
+      .slice(0, 8)
+      .map(
+        (j) =>
+          `${j.querySelector('.number')?.textContent} ${j.querySelector('h3')?.textContent} | ${j.querySelector('.facts')?.textContent}`,
+      ),
+  );
+await page
+  .locator('[data-testid="job"]')
+  .first()
+  .getByRole('button', { name: /^Create resume/ })
+  .click();
 await page.getByTestId('resume-preview').waitFor();
 await page.screenshot({ path: 'docs/images/resume.png' });
 console.log({ status, count, errors });

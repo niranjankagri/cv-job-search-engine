@@ -97,7 +97,9 @@ export function resultsStep(controller: Controller, now: Date): { element: HTMLE
 
   const notices = state.outcomes
     .filter((o) => o.error)
-    .map((o) => h('p', { class: 'notice', 'data-testid': 'source-error' }, `${o.name} could not be reached (${o.error}).`));
+    .map((o) =>
+      h('p', { class: 'notice', 'data-testid': 'source-error' }, `${o.name} could not be reached (${o.error}).`),
+    );
 
   const element = h(
     'section',
@@ -153,19 +155,34 @@ export function resultsStep(controller: Controller, now: Date): { element: HTMLE
       h(
         'label',
         { class: 'check', for: 'remote-only' },
-        h('input', { id: 'remote-only', type: 'checkbox', checked: f.remoteOnly, onchange: (e: Event) => controller.setFilters({ remoteOnly: (e.target as HTMLInputElement).checked }) }),
+        h('input', {
+          id: 'remote-only',
+          type: 'checkbox',
+          checked: f.remoteOnly,
+          onchange: (e: Event) => controller.setFilters({ remoteOnly: (e.target as HTMLInputElement).checked }),
+        }),
         'Remote only',
       ),
       h(
         'label',
         { class: 'check', for: 'show-blocked' },
-        h('input', { id: 'show-blocked', type: 'checkbox', checked: f.showBlocked, onchange: (e: Event) => controller.setFilters({ showBlocked: (e.target as HTMLInputElement).checked }) }),
+        h('input', {
+          id: 'show-blocked',
+          type: 'checkbox',
+          checked: f.showBlocked,
+          onchange: (e: Event) => controller.setFilters({ showBlocked: (e.target as HTMLInputElement).checked }),
+        }),
         'Also jobs not open to me',
       ),
       h(
         'label',
         { class: 'check', for: 'saved-only' },
-        h('input', { id: 'saved-only', type: 'checkbox', checked: f.savedOnly, onchange: (e: Event) => controller.setFilters({ savedOnly: (e.target as HTMLInputElement).checked }) }),
+        h('input', {
+          id: 'saved-only',
+          type: 'checkbox',
+          checked: f.savedOnly,
+          onchange: (e: Event) => controller.setFilters({ savedOnly: (e.target as HTMLInputElement).checked }),
+        }),
         h('span', { id: 'saved-count' }, `Saved (${Object.keys(state.saved).length})`),
       ),
       h(
@@ -174,7 +191,11 @@ export function resultsStep(controller: Controller, now: Date): { element: HTMLE
         'Sort ',
         h(
           'select',
-          { id: 'sort', onchange: (e: Event) => controller.setFilters({ sort: (e.target as HTMLSelectElement).value as 'score' | 'newest' }) },
+          {
+            id: 'sort',
+            onchange: (e: Event) =>
+              controller.setFilters({ sort: (e.target as HTMLSelectElement).value as 'score' | 'newest' }),
+          },
           h('option', { value: 'score', selected: f.sort === 'score' }, 'Best match'),
           h('option', { value: 'newest', selected: f.sort === 'newest' }, 'Newest'),
         ),

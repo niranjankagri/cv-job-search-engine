@@ -39,7 +39,12 @@ export function profileStep(controller: Controller): HTMLElement {
     h(
       'label',
       { class: 'check', for: id },
-      h('input', { id, type: 'checkbox', checked, onchange: (e: Event) => onChange((e.target as HTMLInputElement).checked) }),
+      h('input', {
+        id,
+        type: 'checkbox',
+        checked,
+        onchange: (e: Event) => onChange((e.target as HTMLInputElement).checked),
+      }),
       label,
     );
 
@@ -84,7 +89,8 @@ export function profileStep(controller: Controller): HTMLElement {
             max: 50,
             step: 0.5,
             value: String(profile.yearsOfExperience),
-            onchange: (e: Event) => update({ yearsOfExperience: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) }),
+            onchange: (e: Event) =>
+              update({ yearsOfExperience: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) }),
           }),
         ),
         h(
@@ -94,7 +100,9 @@ export function profileStep(controller: Controller): HTMLElement {
           h(
             'select',
             { id: 'level', onchange: (e: Event) => update({ level: (e.target as HTMLSelectElement).value as Level }) },
-            LEVELS.map((level) => h('option', { value: level, selected: level === profile.level }, LEVEL_LABELS[level])),
+            LEVELS.map((level) =>
+              h('option', { value: level, selected: level === profile.level }, LEVEL_LABELS[level]),
+            ),
           ),
         ),
       ),
@@ -210,9 +218,7 @@ export function profileStep(controller: Controller): HTMLElement {
       h('legend', {}, 'Job boards to search'),
       SOURCE_INFO.map((info) =>
         checkbox(`source-${info.id}`, `${info.name}: ${info.description}`, state.sources.includes(info.id), (on) => {
-          const sources: SourceId[] = on
-            ? [...state.sources, info.id]
-            : state.sources.filter((id) => id !== info.id);
+          const sources: SourceId[] = on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id);
           controller.setSources(sources);
         }),
       ),
@@ -221,8 +227,16 @@ export function profileStep(controller: Controller): HTMLElement {
     h(
       'div',
       { class: 'actions' },
-      h('button', { type: 'button', class: 'primary', 'data-testid': 'find-jobs', onclick: () => void controller.findJobs() }, 'Find jobs'),
-      h('button', { type: 'button', class: 'secondary', onclick: () => controller.goTo('resume') }, 'Create a resume for a job'),
+      h(
+        'button',
+        { type: 'button', class: 'primary', 'data-testid': 'find-jobs', onclick: () => void controller.findJobs() },
+        'Find jobs',
+      ),
+      h(
+        'button',
+        { type: 'button', class: 'secondary', onclick: () => controller.goTo('resume') },
+        'Create a resume for a job',
+      ),
       h('button', { type: 'button', class: 'secondary', onclick: () => controller.goTo('cv') }, 'Use another CV'),
     ),
   );

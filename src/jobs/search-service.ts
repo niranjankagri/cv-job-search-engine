@@ -20,8 +20,7 @@ export interface SearchResult {
   readonly outcomes: readonly SourceOutcome[];
 }
 
-const dedupeKey = (job: Job): string =>
-  `${job.title}|${job.company}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, '');
+const dedupeKey = (job: Job): string => `${job.title}|${job.company}`.toLowerCase().replace(/[^\p{L}\p{N}|]+/gu, '');
 
 /** Newer posting wins when two boards carry the same job. */
 export function dedupe(jobs: readonly Job[]): Job[] {

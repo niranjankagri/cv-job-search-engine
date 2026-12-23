@@ -26,7 +26,11 @@ function jobPanel(controller: Controller): HTMLElement {
     'section',
     { class: 'panel', 'aria-labelledby': 'job-heading', 'data-testid': 'job-panel' },
     h('h3', { id: 'job-heading' }, 'Resume for a job description'),
-    h('p', { class: 'hint' }, 'Found a job on LinkedIn, Indeed or a company page? Paste it and get your CV rewritten around it.'),
+    h(
+      'p',
+      { class: 'hint' },
+      'Found a job on LinkedIn, Indeed or a company page? Paste it and get your CV rewritten around it.',
+    ),
     h('div', { class: 'field' }, h('label', { for: 'job-text' }, 'Job description (optional)'), text),
     h(
       'button',
@@ -49,7 +53,8 @@ export function cvStep(controller: Controller): HTMLElement {
   const fileInput = h('input', {
     id: 'cv-file',
     type: 'file',
-    accept: '.pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
+    accept:
+      '.pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
     class: 'visually-hidden',
     onchange: () => {
       const file = fileInput.files?.[0];
@@ -105,7 +110,11 @@ export function cvStep(controller: Controller): HTMLElement {
         h(
           'div',
           { class: 'actions' },
-          h('button', { type: 'button', class: 'primary', onclick: () => controller.readCv(pasted.value) }, 'Read this text'),
+          h(
+            'button',
+            { type: 'button', class: 'primary', onclick: () => controller.readCv(pasted.value) },
+            'Read this text',
+          ),
         ),
       ),
       jobPanel(controller),
@@ -117,7 +126,12 @@ export function cvStep(controller: Controller): HTMLElement {
       SAMPLES.map((sample) =>
         h(
           'button',
-          { type: 'button', class: 'link', 'data-sample': sample.id, onclick: () => void controller.readSample(sample.id) },
+          {
+            type: 'button',
+            class: 'link',
+            'data-sample': sample.id,
+            onclick: () => void controller.readSample(sample.id),
+          },
           sample.label,
         ),
       ),

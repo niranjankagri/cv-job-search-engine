@@ -53,8 +53,10 @@ export function writtenLanguage(text: string): string | undefined {
   return best[1] >= 8 && best[1] > (second?.[1] ?? 0) * 1.5 ? best[0] : undefined;
 }
 
-const REQUIRED = /\b(fluent|fluency|native|proficien\w*|required|must|business|excellent|strong|very good|full professional|working proficiency|[BC][12]|speak\w*|written and spoken|verhandlungssicher|fließend|fliessend|sehr gute?|kenntnisse|courant|bilingual)\b/i;
-const OPTIONAL = /\b(plus|bonus|advantage|nice to have|nice-to-have|preferred|desirable|beneficial|von vorteil|wünschenswert|ideally)\b/i;
+const REQUIRED =
+  /\b(fluent|fluency|native|proficien\w*|required|must|business|excellent|strong|very good|full professional|working proficiency|[BC][12]|speak\w*|written and spoken|verhandlungssicher|fließend|fliessend|sehr gute?|kenntnisse|courant|bilingual)\b/i;
+const OPTIONAL =
+  /\b(plus|bonus|advantage|nice to have|nice-to-have|preferred|desirable|beneficial|von vorteil|wünschenswert|ideally)\b/i;
 
 /** Languages the posting names next to a requirement word ("fluent German", "Deutsch (C1)"). */
 export function languageDemands(text: string): LanguageDemand[] {
@@ -71,7 +73,8 @@ export function languageDemands(text: string): LanguageDemand[] {
   return [...demands.values()];
 }
 
-const YEARS = /(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|jahre?n?)\b[^.\n]{0,60}?\b(experience|erfahrung|berufserfahrung|in a similar role|of professional)/i;
+const YEARS =
+  /(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|jahre?n?)\b[^.\n]{0,60}?\b(experience|erfahrung|berufserfahrung|in a similar role|of professional)/i;
 const YEARS_BEFORE = /(?:experience|erfahrung)[^.\n]{0,30}?\b(\d{1,2})\s*\+?\s*(?:years?|yrs?|jahre)/i;
 
 export function requiredYears(text: string): number | undefined {
@@ -86,7 +89,9 @@ export function jobFeatures(job: Job): JobFeatures {
   const cached = cache.get(job.id);
   if (cached) return cached;
   const text = [job.title, job.tags.join(', '), job.description].join('\n');
-  const skills = skillMatcher().find(text).map((hit) => hit.name);
+  const skills = skillMatcher()
+    .find(text)
+    .map((hit) => hit.name);
   const stated = parsePlace(job.location);
   // "Remote" or "Anywhere" says less than a title that names the place.
   const place = (job.remote && (stated.unknown || stated.anywhere) && placeOfTitle(job.title)) || stated;

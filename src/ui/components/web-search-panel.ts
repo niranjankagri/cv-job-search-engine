@@ -14,11 +14,7 @@ export function webSearchPanel(controller: Controller): HTMLElement | null {
     mount(
       links,
       ...webSearches(profile, title).map((s) =>
-        h(
-          'li',
-          {},
-          h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: s.hint }, s.name),
-        ),
+        h('li', {}, h('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: s.hint }, s.name)),
       ),
     );
   show();
@@ -45,7 +41,11 @@ export function webSearchPanel(controller: Controller): HTMLElement | null {
       'p',
       { class: 'panel-foot' },
       'Found a job there? ',
-      h('button', { type: 'button', class: 'link', onclick: () => controller.goTo('resume') }, 'Paste its description to get a resume for it'),
+      h(
+        'button',
+        { type: 'button', class: 'link', onclick: () => controller.goTo('resume') },
+        'Paste its description to get a resume for it',
+      ),
     ),
   );
 }

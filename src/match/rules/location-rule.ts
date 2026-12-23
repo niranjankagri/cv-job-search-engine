@@ -40,7 +40,11 @@ export class LocationRule implements ScoringRule {
     }
 
     if (!preference.onsite) {
-      return result(0, { kind: 'warning', text: `On-site in ${job.location || 'an unknown place'}, you asked for remote only` }, true);
+      return result(
+        0,
+        { kind: 'warning', text: `On-site in ${job.location || 'an unknown place'}, you asked for remote only` },
+        true,
+      );
     }
     const jobCountries = place.countries.size > 0 ? place.countries : new Set(job.countryHint ? [job.countryHint] : []);
     if (!countryCode || jobCountries.size === 0) {

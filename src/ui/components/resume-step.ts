@@ -7,13 +7,29 @@ import type { Controller } from '../../app/controller';
 import type { ResumeDraft } from '../../app/store';
 import { DOCX_MIME, resumeToDocx } from '../../resume/docx-writer';
 import { matchReport, type AskedSkill, type MatchedSkill } from '../../resume/requirement';
-import { filledSections, linesToText, resumeFileName, resumeToText, type Resume, type ResumeSection } from '../../resume/resume';
+import {
+  filledSections,
+  linesToText,
+  resumeFileName,
+  resumeToText,
+  type Resume,
+  type ResumeSection,
+} from '../../resume/resume';
 import { h, mount } from '../dom';
 import { downloadFile, printAs } from '../download';
 
 function targetForm(controller: Controller, draft: ResumeDraft | undefined): HTMLElement {
-  const title = h('input', { id: 'target-title', type: 'text', value: draft?.target.title ?? '', placeholder: 'Empty: read from the description' });
-  const text = h('textarea', { id: 'target-text', rows: 8, placeholder: 'Paste the job description or its requirements here' });
+  const title = h('input', {
+    id: 'target-title',
+    type: 'text',
+    value: draft?.target.title ?? '',
+    placeholder: 'Empty: read from the description',
+  });
+  const text = h('textarea', {
+    id: 'target-text',
+    rows: 8,
+    placeholder: 'Paste the job description or its requirements here',
+  });
   text.value = draft?.target.text ?? '';
   const form = h(
     'div',
@@ -42,7 +58,13 @@ function targetForm(controller: Controller, draft: ResumeDraft | undefined): HTM
 
 function skillGroup(heading: string, hint: string, items: Node[]): HTMLElement | null {
   if (items.length === 0) return null;
-  return h('div', { class: 'match-list' }, h('h4', {}, heading), h('p', { class: 'hint' }, hint), h('div', { class: 'skill-lists' }, items));
+  return h(
+    'div',
+    { class: 'match-list' },
+    h('h4', {}, heading),
+    h('p', { class: 'hint' }, hint),
+    h('div', { class: 'skill-lists' }, items),
+  );
 }
 
 const matchTag = (skill: MatchedSkill, css: string): HTMLElement =>
@@ -62,12 +84,22 @@ function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
   return h(
     'section',
     { class: 'no-print', 'aria-labelledby': 'match-heading', 'data-testid': 'match' },
-    h('h3', { id: 'match-heading', tabindex: '-1' }, total ? `Shows ${have} of the ${total} skills the job names` : 'No known skills in this description'),
-    total ? null : h('p', { class: 'hint' }, 'Check that the whole description is there. The resume keeps the order of your CV.'),
+    h(
+      'h3',
+      { id: 'match-heading', tabindex: '-1' },
+      total ? `Shows ${have} of the ${total} skills the job names` : 'No known skills in this description',
+    ),
+    total
+      ? null
+      : h('p', { class: 'hint' }, 'Check that the whole description is there. The resume keeps the order of your CV.'),
     years && yours < years
       ? h('p', { class: 'notice' }, `The job asks for ${years} years of experience; your CV shows ${yours}.`)
       : null,
-    skillGroup('Shown in your experience', 'The strongest proof.', report.proven.map((s) => matchTag(s, 'have'))),
+    skillGroup(
+      'Shown in your experience',
+      'The strongest proof.',
+      report.proven.map((s) => matchTag(s, 'have')),
+    ),
     skillGroup(
       'Listed, but not in any job',
       'If you used it at work, say where in a bullet.',
@@ -77,7 +109,11 @@ function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
       'Not in your CV',
       'Never added for you. Press one only if you really have it.',
       report.missing.map((s) =>
-        h('button', { type: 'button', class: 'tag lack', 'aria-label': `I have ${s.label}: add it`, onclick: confirm(s) }, `+ ${s.label}`),
+        h(
+          'button',
+          { type: 'button', class: 'tag lack', 'aria-label': `I have ${s.label}: add it`, onclick: confirm(s) },
+          `+ ${s.label}`,
+        ),
       ),
     ),
   );
@@ -125,7 +161,12 @@ function editor(controller: Controller, draft: ResumeDraft): HTMLElement {
     return h('div', { class: 'field' }, h('label', { for: id }, label), box);
   };
   const input = (id: string, label: string, text: string, oninput: (e: Event) => void) =>
-    h('div', { class: 'field' }, h('label', { for: id }, label), h('input', { id, type: 'text', value: text, oninput }));
+    h(
+      'div',
+      { class: 'field' },
+      h('label', { for: id }, label),
+      h('input', { id, type: 'text', value: text, oninput }),
+    );
 
   return h(
     'section',
@@ -135,10 +176,17 @@ function editor(controller: Controller, draft: ResumeDraft): HTMLElement {
     input('resume-name', 'Name', resume.name, (e) => controller.editResume({ name: value(e) })),
     input('resume-headline', 'Headline', resume.headline, (e) => controller.editResume({ headline: value(e) })),
     area('resume-contact', 'Contact', resume.contact.join('\n'), (e) =>
-      controller.editResume({ contact: value(e).split('\n').map((l) => l.trim()).filter(Boolean) }),
+      controller.editResume({
+        contact: value(e)
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+      }),
     ),
     resume.sections.map((section, i) =>
-      area(`resume-section-${i}`, section.heading, linesToText(section.lines), (e) => controller.editResumeSection(i, value(e))),
+      area(`resume-section-${i}`, section.heading, linesToText(section.lines), (e) =>
+        controller.editResumeSection(i, value(e)),
+      ),
     ),
   );
 }
@@ -149,13 +197,26 @@ function downloads(controller: Controller): HTMLElement {
     const draft = controller.store.get().resume;
     if (draft) action(draft.resume, resumeFileName(draft.resume, draft.target.title, extension));
   };
-  const button = (label: string, css: string, onclick: () => void) => h('button', { type: 'button', class: css, onclick }, label);
+  const button = (label: string, css: string, onclick: () => void) =>
+    h('button', { type: 'button', class: css, onclick }, label);
   return h(
     'div',
     { class: 'actions no-print' },
-    button('Download Word (.docx)', 'primary', save('docx', (r, name) => downloadFile(name, DOCX_MIME, resumeToDocx(r)))),
-    button('Print or save as PDF', 'secondary', save('pdf', (_r, name) => printAs(name.replace(/\.pdf$/, '')))),
-    button('Download text', 'secondary', save('txt', (r, name) => downloadFile(name, 'text/plain;charset=utf-8', resumeToText(r)))),
+    button(
+      'Download Word (.docx)',
+      'primary',
+      save('docx', (r, name) => downloadFile(name, DOCX_MIME, resumeToDocx(r))),
+    ),
+    button(
+      'Print or save as PDF',
+      'secondary',
+      save('pdf', (_r, name) => printAs(name.replace(/\.pdf$/, ''))),
+    ),
+    button(
+      'Download text',
+      'secondary',
+      save('txt', (r, name) => downloadFile(name, 'text/plain;charset=utf-8', resumeToText(r))),
+    ),
   );
 }
 
@@ -175,7 +236,13 @@ export function resumeStep(controller: Controller): { element: HTMLElement; view
       'div',
       { class: 'empty', 'data-testid': 'cv-needed' },
       h('p', {}, 'Choose your CV again to write a resume. Its text is not kept when the page is closed or reloaded.'),
-      pendingTarget ? h('p', {}, `The resume for ${pendingTarget.title || 'your job description'} is written as soon as the CV is read.`) : null,
+      pendingTarget
+        ? h(
+            'p',
+            {},
+            `The resume for ${pendingTarget.title || 'your job description'} is written as soon as the CV is read.`,
+          )
+        : null,
       h('button', { type: 'button', class: 'primary', onclick: () => controller.goTo('cv') }, 'Choose your CV'),
     );
     return { element: frame(notice), view };
@@ -198,7 +265,11 @@ export function resumeStep(controller: Controller): { element: HTMLElement; view
           'div',
           { class: 'no-print', 'data-testid': 'changes' },
           h('h3', {}, 'What was tailored'),
-          h('ul', { class: 'changes' }, draft.changes.map((change) => h('li', {}, change))),
+          h(
+            'ul',
+            { class: 'changes' },
+            draft.changes.map((change) => h('li', {}, change)),
+          ),
         )
       : null,
     targetForm(controller, draft),

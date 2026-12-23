@@ -12,7 +12,11 @@ import type { SearchQuery } from './sources/source';
 const LEVEL = /\b(senior|sr\.?|junior|jr\.?|lead|principal|staff|head of|chief|mid[- ]level|intern|trainee)\b/gi;
 
 export function rolePhrase(title: string): string {
-  return title.replace(/\(.*?\)/g, ' ').replace(LEVEL, ' ').replace(/\s+/g, ' ').trim();
+  return title
+    .replace(/\(.*?\)/g, ' ')
+    .replace(LEVEL, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** "QA Automation Engineer" -> "QA Engineer": first and last word, when a title has three or more words. */

@@ -29,7 +29,10 @@ export function chipList<T>(options: ChipListOptions<T>): HTMLElement {
     'aria-describedby': options.hint ? `${id}-hint` : undefined,
   });
   const add = () => {
-    const values = input.value.split(',').map((v) => v.trim()).filter(Boolean);
+    const values = input.value
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
     const added = values.map(options.parse).filter((v): v is T => v !== undefined);
     const fresh = added.filter((a) => !items.some((i) => text(i).toLowerCase() === text(a).toLowerCase()));
     input.value = '';
@@ -60,7 +63,12 @@ export function chipList<T>(options: ChipListOptions<T>): HTMLElement {
           options.onToggle
             ? h(
                 'button',
-                { type: 'button', class: 'chip-text', title: options.toggleTitle, onclick: () => options.onToggle?.(item) },
+                {
+                  type: 'button',
+                  class: 'chip-text',
+                  title: options.toggleTitle,
+                  onclick: () => options.onToggle?.(item),
+                },
                 text(item),
               )
             : h('span', { class: 'chip-text' }, text(item)),

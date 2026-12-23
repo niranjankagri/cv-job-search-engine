@@ -181,7 +181,11 @@ export class Controller {
 
   /** Resume for a posting from the results. */
   createResumeForJob(job: Job): void {
-    this.createResume({ title: job.title, company: job.company, text: [job.tags.join(', '), job.description].join('\n') });
+    this.createResume({
+      title: job.title,
+      company: job.company,
+      text: [job.tags.join(', '), job.description].join('\n'),
+    });
   }
 
   /** Resume for any job: the CV rebuilt around what `target` asks for. Replaces the current draft. */

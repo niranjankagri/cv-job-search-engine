@@ -33,10 +33,16 @@ export class ProfilePage {
   }
 
   async remove(list: 'titles' | 'skills' | 'languages' | 'exclude', text: string): Promise<void> {
-    await this.page.getByTestId(list).getByRole('button', { name: `Remove ${text}` }).click();
+    await this.page
+      .getByTestId(list)
+      .getByRole('button', { name: `Remove ${text}` })
+      .click();
   }
 
-  async setPreference(name: 'Remote' | 'On-site or hybrid in my country' | 'Open to relocating abroad', on: boolean): Promise<void> {
+  async setPreference(
+    name: 'Remote' | 'On-site or hybrid in my country' | 'Open to relocating abroad',
+    on: boolean,
+  ): Promise<void> {
     await this.root.getByLabel(name, { exact: true }).setChecked(on);
   }
 

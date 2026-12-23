@@ -66,21 +66,31 @@ export function jobCard(result: ScoredJob, saved: boolean, now: Date, { onSave, 
       h(
         'ul',
         { class: 'reasons' },
-        result.reasons.slice(0, 6).map((r) => h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text)),
+        result.reasons
+          .slice(0, 6)
+          .map((r) =>
+            h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text),
+          ),
       ),
       result.matchedSkills.length || result.missingSkills.length
         ? h(
             'div',
             { class: 'skill-lists' },
             result.matchedSkills.slice(0, 10).map((s) => h('span', { class: 'tag have', title: 'In your profile' }, s)),
-            result.missingSkills.slice(0, 6).map((s) => h('span', { class: 'tag lack', title: 'Not in your profile' }, s)),
+            result.missingSkills
+              .slice(0, 6)
+              .map((s) => h('span', { class: 'tag lack', title: 'Not in your profile' }, s)),
           )
         : null,
       job.description ? description : null,
       h(
         'div',
         { class: 'job-actions' },
-        h('a', { class: 'button primary', href: job.url, target: '_blank', rel: 'noopener noreferrer' }, `View on ${source.name}`),
+        h(
+          'a',
+          { class: 'button primary', href: job.url, target: '_blank', rel: 'noopener noreferrer' },
+          `View on ${source.name}`,
+        ),
         h(
           'button',
           { type: 'button', class: 'secondary', 'aria-pressed': saved ? 'true' : 'false', onclick: onSave },

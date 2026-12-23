@@ -1,7 +1,12 @@
 import { expect, test } from '../support/app-fixture';
 
 test.describe('from CV to ranked jobs', () => {
-  test('software tester: profile from the CV, QA jobs first, each with score and reasons @mobile', async ({ cv, profile, results, consoleErrors }) => {
+  test('software tester: profile from the CV, QA jobs first, each with score and reasons @mobile', async ({
+    cv,
+    profile,
+    results,
+    consoleErrors,
+  }) => {
     await cv.useSample('software-tester');
 
     await expect(profile.heading).toBeFocused();
@@ -17,7 +22,10 @@ test.describe('from CV to ranked jobs', () => {
     await expect(best.reasons.first()).toContainText('skills it names are yours');
     expect(await best.matchedSkills.allTextContents()).toEqual(expect.arrayContaining(['Playwright', 'TypeScript']));
     expect(await best.missingSkills.allTextContents()).toEqual(['Kubernetes']);
-    await expect(best.viewLink).toHaveAttribute('href', 'https://remotive.com/remote-jobs/qa/senior-qa-automation-engineer-9100001');
+    await expect(best.viewLink).toHaveAttribute(
+      'href',
+      'https://remotive.com/remote-jobs/qa/senior-qa-automation-engineer-9100001',
+    );
     await expect(best.viewLink).toHaveAttribute('rel', 'noopener noreferrer');
     expect(consoleErrors).toEqual([]);
   });

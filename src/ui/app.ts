@@ -81,7 +81,10 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
         'ol',
         {},
         STEPS.map(([step, label], i) => {
-          const reachable = step === 'cv' || ((step === 'profile' || step === 'resume') && !!state.profile) || (step === 'results' && state.jobs.length > 0);
+          const reachable =
+            step === 'cv' ||
+            ((step === 'profile' || step === 'resume') && !!state.profile) ||
+            (step === 'results' && state.jobs.length > 0);
           return h(
             'li',
             {},

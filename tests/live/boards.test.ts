@@ -20,7 +20,9 @@ describe.each(SOURCE_IDS)('%s (live)', (id) => {
   it('returns jobs the adapter can read', async () => {
     const jobs = source.parse(await fetchJson(30_000)(url));
     expect(jobs.length).toBeGreaterThan(0);
-    const complete = jobs.filter((j) => j.title && j.url.startsWith('https://') && j.description.length > 50 && j.postedAt);
+    const complete = jobs.filter(
+      (j) => j.title && j.url.startsWith('https://') && j.description.length > 50 && j.postedAt,
+    );
     // A few odd postings are fine; most must have everything.
     expect(complete.length / jobs.length).toBeGreaterThan(0.8);
   });

@@ -43,7 +43,8 @@ function documentXml(resume: Resume): string {
     ...section.lines.map((line) => paragraph(STYLE_OF[line.kind], line.text)),
   ]);
   // A4 with 2 cm margins (sizes in twentieths of a point).
-  const page = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
+  const page =
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr>';
   return `${XML}<w:document xmlns:w="${W}"><w:body>${[...header, ...sections].join('')}${page}</w:body></w:document>`;
 }
 
@@ -66,7 +67,12 @@ const STYLES = `${XML}<w:styles xmlns:w="${W}"><w:docDefaults><w:rPrDefault><w:r
   ),
   style('Entry', 'Entry', '<w:keepNext/><w:spacing w:before="100" w:after="0"/>', '<w:b/>'),
   style('Detail', 'Detail', '<w:keepNext/><w:spacing w:after="40"/>', '<w:color w:val="444444"/>'),
-  style('ListBullet', 'List Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/>', ''),
+  style(
+    'ListBullet',
+    'List Bullet',
+    '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/>',
+    '',
+  ),
 ].join('')}</w:styles>`;
 
 const NUMBERING = `${XML}<w:numbering xmlns:w="${W}"><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="240"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;

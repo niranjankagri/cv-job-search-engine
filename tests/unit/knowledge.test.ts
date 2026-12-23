@@ -5,7 +5,10 @@ import { SKILLS } from '../../src/knowledge/skills';
 import { isCaseSensitive, normalizeText, TermMatcher } from '../../src/knowledge/term-matcher';
 import { levelOfTitle, roleWords } from '../../src/knowledge/titles';
 
-const names = (text: string) => skillMatcher().find(text).map((hit) => hit.name);
+const names = (text: string) =>
+  skillMatcher()
+    .find(text)
+    .map((hit) => hit.name);
 
 describe('TermMatcher word boundaries', () => {
   it('does not find Java inside JavaScript', () => {
@@ -75,10 +78,11 @@ describe('titles', () => {
   });
 
   it('finds dictionary titles in text', () => {
-    expect(titleMatcher().find('Worked as Data Analyst, then Data Scientist').map((h) => h.name)).toEqual([
-      'Data Analyst',
-      'Data Scientist',
-    ]);
+    expect(
+      titleMatcher()
+        .find('Worked as Data Analyst, then Data Scientist')
+        .map((h) => h.name),
+    ).toEqual(['Data Analyst', 'Data Scientist']);
   });
 });
 

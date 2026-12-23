@@ -98,17 +98,34 @@ describe('job board adapters', () => {
     expect(source.urls({ terms: ['QA Engineer', 'Java', 'SQL', 'more'] })).toHaveLength(3);
     expect(source.urls({ terms: ['QA & Test'] })[0]).toContain('q=QA%20%26%20Test');
     const [payroll, bookkeeper, counsel] = source.parse(apiFixture('remotejobs'));
-    expect(payroll).toMatchObject({ title: 'Payroll & Benefits Specialist', company: 'Harbor People', salary: 'USD 60,000–75,000/year', jobType: 'full time', tags: ['Human Resources'] });
-    expect(bookkeeper).toMatchObject({ location: 'Remote', remote: true, salary: '20-25 USD per hour', jobType: 'part time, contract' });
+    expect(payroll).toMatchObject({
+      title: 'Payroll & Benefits Specialist',
+      company: 'Harbor People',
+      salary: 'USD 60,000–75,000/year',
+      jobType: 'full time',
+      tags: ['Human Resources'],
+    });
+    expect(bookkeeper).toMatchObject({
+      location: 'Remote',
+      remote: true,
+      salary: '20-25 USD per hour',
+      jobType: 'part time, contract',
+    });
     expect(counsel).toMatchObject({ location: 'New York', remote: false });
-    const furniture = { data: [{ id: '1', title: 'T', url: 'https://remotejobs.org/x', location: '- Full-Time Remote Apply now Share:' }] };
+    const furniture = {
+      data: [{ id: '1', title: 'T', url: 'https://remotejobs.org/x', location: '- Full-Time Remote Apply now Share:' }],
+    };
     expect(source.parse(furniture)[0]?.location).toBe('Remote');
   });
 
   it('Arbeitnow UK: its own site, ids and country', () => {
     const source = createSource('arbeitnow-uk');
     expect(source.urls({ terms: [] })[0]).toBe('https://www.arbeitnow.co.uk/api/job-board-api?page=1');
-    expect(source.parse(apiFixture('arbeitnow-uk'))[0]).toMatchObject({ id: 'arbeitnow-uk:warehouse-manager-leeds-1', source: 'arbeitnow-uk', countryHint: 'GB' });
+    expect(source.parse(apiFixture('arbeitnow-uk'))[0]).toMatchObject({
+      id: 'arbeitnow-uk:warehouse-manager-leeds-1',
+      source: 'arbeitnow-uk',
+      countryHint: 'GB',
+    });
   });
 
   it('Platsbanken: Swedish country names in English, remote only when the ad says so', () => {
@@ -170,7 +187,11 @@ describe('search', () => {
 
   it('shows a job that several boards carry once, the newest copy', () => {
     const old = aJob().titled('Data Engineer').from('remoteok', 'Quarry Data').postedOn('2026-12-01T00:00:00Z').build();
-    const fresh = aJob().titled('Data  engineer!').from('jobicy', 'Quarry-Data').postedOn('2026-12-20T00:00:00Z').build();
+    const fresh = aJob()
+      .titled('Data  engineer!')
+      .from('jobicy', 'Quarry-Data')
+      .postedOn('2026-12-20T00:00:00Z')
+      .build();
     expect(dedupe([old, fresh])).toEqual([fresh]);
   });
 });
@@ -179,7 +200,12 @@ describe('cache', () => {
   it('reuses a response within its time and fetches again after it', async () => {
     let now = 0;
     const inner = vi.fn(async () => ({ n: inner.mock.calls.length }));
-    const client = cachedClient(inner, new MemoryStore(), () => 1000, () => now);
+    const client = cachedClient(
+      inner,
+      new MemoryStore(),
+      () => 1000,
+      () => now,
+    );
     await client('https://a.test/x');
     now = 999;
     expect(await client('https://a.test/x')).toEqual({ n: 1 });

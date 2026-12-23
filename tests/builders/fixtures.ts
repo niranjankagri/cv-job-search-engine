@@ -28,4 +28,5 @@ export function fixtureForUrl(url: string): unknown {
 export const apiFixture = (name: (typeof API_HOSTS)[keyof typeof API_HOSTS]): unknown =>
   JSON.parse(readFileSync(`${root}tests/fixtures/api/${name}.json`, 'utf8'));
 
-export const binaryFixture = (file: string): Uint8Array => new Uint8Array(readFileSync(`${root}tests/fixtures/${file}`));
+export const binaryFixture = (file: string): Uint8Array =>
+  new Uint8Array(readFileSync(`${root}tests/fixtures/${file}`));

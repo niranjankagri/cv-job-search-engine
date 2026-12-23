@@ -22,7 +22,10 @@ export interface JobTarget {
  * title and is short enough to be one. Undefined when neither is there.
  */
 export function guessTitle(text: string): string | undefined {
-  const lines = text.split('\n').map((l) => l.replace(/^[\s#*•-]+|[\s*]+$/g, '')).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((l) => l.replace(/^[\s#*•-]+|[\s*]+$/g, ''))
+    .filter(Boolean);
   for (const line of lines.slice(0, 15)) {
     const named = /^(?:job title|title|position|role|stellenbezeichnung)\s*[:–-]\s*(.{3,80})$/i.exec(line);
     if (named?.[1]) return named[1].trim();
