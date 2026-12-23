@@ -3,7 +3,8 @@ import { cachedClient, clearCache, MemoryStore } from '../../src/jobs/cache';
 import { decodeEntities, htmlToText } from '../../src/jobs/html';
 import { fetchJson, HttpError, type HttpClient } from '../../src/jobs/http';
 import { buildQuery, rolePhrase, shortPhrase } from '../../src/jobs/query-builder';
-import { dedupe, search } from '../../src/jobs/search-service';
+import { dedupe } from '../../src/jobs/dedupe';
+import { search } from '../../src/jobs/search-service';
 import { createSource, createSources, SOURCE_IDS, sourceInfo } from '../../src/jobs/source-factory';
 import { salaryText } from '../../src/jobs/sources/source';
 import { webSearches } from '../../src/jobs/web-search';
@@ -192,7 +193,7 @@ describe('search', () => {
       .from('jobicy', 'Quarry-Data')
       .postedOn('2026-12-20T00:00:00Z')
       .build();
-    expect(dedupe([old, fresh])).toEqual([fresh]);
+    expect(dedupe([old, fresh])).toEqual([{ ...fresh, alternates: [{ source: 'remoteok', url: old.url }] }]);
   });
 });
 

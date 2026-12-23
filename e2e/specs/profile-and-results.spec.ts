@@ -9,11 +9,13 @@ test.describe('editing the profile changes the ranking', () => {
     boards,
   }) => {
     await cv.useSample('software-tester');
+    await profile.remove('skills', 'Playwright');
     await profile.findJobs();
     const before = await results.jobTitled('Senior QA Automation Engineer').scoreValue();
     const requests = boards.requests.length;
 
     await results.editProfile();
+    await profile.add('skills', 'Playwright');
     await profile.add('skills', 'Kubernetes');
     await expect(profile.chip('skills', 'Kubernetes')).toHaveClass(/core/);
     await profile.root.page().getByRole('button', { name: '3. Jobs' }).click();

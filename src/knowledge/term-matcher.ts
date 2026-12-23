@@ -83,14 +83,14 @@ export class TermMatcher {
   /** Every dictionary term found in `text`, with its count, in order of first appearance. */
   find(text: string): TermHit[] {
     const counts = new Map<string, number>();
-    for (const hit of this.hits(text)) counts.set(hit.name, (counts.get(hit.name) ?? 0) + 1);
+    for (const hit of this.occurrences(text)) counts.set(hit.name, (counts.get(hit.name) ?? 0) + 1);
     return [...counts].map(([name, count]) => ({ name, count }));
   }
 
   /** How the text itself words each term it has: "Salesforce" for CRM. Every wording once, in order. */
   wordings(text: string): Map<string, string[]> {
     const found = new Map<string, string[]>();
-    const hits = this.hits(text);
+    const hits = this.occurrences(text);
     // The two alternations are searched separately, so "Looker" is also found inside "Looker Studio".
     const inside = (a: { index: number; alias: string }, b: { index: number; alias: string }) =>
       a.alias.length < b.alias.length && a.index >= b.index && a.index + a.alias.length <= b.index + b.alias.length;
@@ -103,7 +103,8 @@ export class TermMatcher {
     return found;
   }
 
-  private hits(text: string): { index: number; name: string; alias: string }[] {
+  /** Every occurrence with its position in the normalised text, in order. */
+  occurrences(text: string): { index: number; name: string; alias: string }[] {
     const normalized = normalizeText(text);
     const hits: { index: number; name: string; alias: string }[] = [];
     for (const [regex, key] of [

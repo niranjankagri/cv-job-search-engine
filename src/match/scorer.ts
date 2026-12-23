@@ -1,24 +1,31 @@
 /**
- * Scores jobs against a profile: runs every rule, adds the points, scales them to 0-100 and keeps the reasons.
+ * Scores jobs against a profile: runs every rule, weighs the results, scales them to 0-100 and keeps the reasons.
  *
- * Weights (points out of 95, scaled to 100): skills 45, title 25, level 10, place 10, age 5. The language rule
- * only takes points away (up to 20); the exclude rule hides a job.
+ * A rule returns points out of its own maximum; its weight says how much that share counts (DEFAULT_WEIGHTS, which
+ * the user can change in the settings). An aspect that the posting or the profile does not mention is "not rated" and
+ * leaves the sum, so silence is neither good nor bad. The language rule only takes points away (up to 20).
  *
- * Relevance gate: a job that shares neither skills nor its role with the profile is capped at 15, whatever level,
- * place and age give. Without it a nurse would see "Senior Software Engineer, remote worldwide" as a 26.
- * Language cap: a posting that needs a language the person lacks is at most a "good" match (59), never "strong":
- * strong should mean "apply now".
+ * Limits, applied after the sum:
+ * - a job that shares neither skills nor its role with the profile: 15. Without this a nurse would see "Senior
+ *   Software Engineer, remote worldwide" as a 26;
+ * - a job that needs a language the person lacks: 59, "good" at best. Strong should mean "apply now";
+ * - limits a rule sets itself: an unrelated profession (title rule), an old posting (recency rule).
  *
+ * The score says how well the work fits. Whether the person may take it is judged apart (match/eligibility.ts).
  * The rules are injected, so a test can score with one rule, and new rules plug in without touching this file.
  */
 import { skillField } from '../knowledge';
-import type { Job, Profile, Reason, ScoredJob, Verdict } from '../model/types';
-import { jobFeatures } from './job-features';
+import type { Coverage, Job, Profile, Reason, RuleResult, ScoredJob, Verdict } from '../model/types';
+import { judgeEligibility } from './eligibility';
+import { jobFeatures, type JobFeatures } from './job-features';
+import type { Necessity } from './requirements';
+import { BackgroundRule } from './rules/background-rule';
 import { ExcludeRule } from './rules/exclude-rule';
 import { LanguageRule } from './rules/language-rule';
 import { LocationRule } from './rules/location-rule';
 import { RecencyRule } from './rules/recency-rule';
-import { indexProfile, type ScoringRule } from './rules/rule';
+import { indexProfile, type ProfileIndex, type ScoringRule } from './rules/rule';
+import { SalaryRule } from './rules/salary-rule';
 import { SeniorityRule } from './rules/seniority-rule';
 import { SkillRule } from './rules/skill-rule';
 import { TitleRule } from './rules/title-rule';
@@ -29,9 +36,23 @@ export const DEFAULT_RULES: readonly ScoringRule[] = [
   new SeniorityRule(),
   new LocationRule(),
   new RecencyRule(),
+  new BackgroundRule(),
+  new SalaryRule(),
   new LanguageRule(),
   new ExcludeRule(),
 ];
+
+/** How much each aspect counts, relative to the others. The names are the rules' names. */
+export const DEFAULT_WEIGHTS = {
+  skills: 45,
+  title: 25,
+  level: 10,
+  place: 10,
+  age: 5,
+  background: 5,
+  salary: 5,
+} as const;
+export type Weights = Readonly<Record<keyof typeof DEFAULT_WEIGHTS, number>>;
 
 /** Skill + title points below this mean "not your field". */
 export const RELEVANCE_MIN = 5;
@@ -46,52 +67,104 @@ export function verdictOf(score: number): Verdict {
 /** Reasons in reading order: problems first (they decide whether to apply), then pluses, minuses, notes. */
 const ORDER: Readonly<Record<Reason['kind'], number>> = { warning: 0, plus: 1, minus: 2, info: 3 };
 
-export class Scorer {
-  private readonly maxPoints: number;
+const byName = (weights: Partial<Weights>, rule: string, fallback: number): number =>
+  (weights as Readonly<Record<string, number | undefined>>)[rule] ?? fallback;
 
+/** Share of the possible points, 0-100, before any limit. */
+function weightedScore(breakdown: readonly RuleResult[], weights: Partial<Weights>): number {
+  let points = 0;
+  let total = 0;
+  for (const result of breakdown) {
+    if (result.notRated) continue;
+    const weight = byName(weights, result.rule, result.max);
+    points += result.max > 0 ? (result.points / result.max) * weight : result.points;
+    total += weight;
+  }
+  return total > 0 ? Math.max(0, Math.min(100, Math.round((100 * points) / total))) : 0;
+}
+
+/** The lowest limit that applies, if it lowers the score. */
+function limitOf(breakdown: readonly RuleResult[], score: number): { max: number; reason?: string } | undefined {
+  const limits: { max: number; reason?: string }[] = breakdown.flatMap((r) => (r.cap ? [r.cap] : []));
+  const relevance = breakdown
+    .filter((r) => r.rule === 'skills' || r.rule === 'title')
+    .reduce((sum, r) => sum + r.points, 0);
+  if (breakdown.some((r) => r.rule === 'skills') && relevance < RELEVANCE_MIN) {
+    limits.push({ max: GATED_MAX, reason: 'Neither your skills nor your roles: score capped' });
+  }
+  if (breakdown.some((r) => r.rule === 'language' && r.points < 0)) limits.push({ max: LANGUAGE_CAP });
+  return limits.filter((limit) => limit.max < score).sort((a, b) => a.max - b.max)[0];
+}
+
+const has = ({ skillNames, impliedNames }: ProfileIndex, skill: string): boolean =>
+  skillNames.has(skill.toLowerCase()) || impliedNames.has(skill.toLowerCase());
+
+function coverageOf(
+  features: JobFeatures,
+  index: ProfileIndex,
+  necessity: Necessity,
+): Coverage & { missing: string[] } {
+  const asked = features.requirements.filter((r) => r.necessity === necessity).map((r) => r.name);
+  const missing = asked.filter((name) => !has(index, name));
+  return { have: asked.length - missing.length, total: asked.length, missing };
+}
+
+export class Scorer {
   constructor(
     private readonly rules: readonly ScoringRule[] = DEFAULT_RULES,
     private readonly now: () => Date = () => new Date(),
-  ) {
-    this.maxPoints = rules.reduce((sum, rule) => sum + rule.max, 0);
-  }
+    private readonly weights: () => Partial<Weights> = () => DEFAULT_WEIGHTS,
+  ) {}
 
   /** Scores and sorts: best first; jobs the person cannot take go to the end. */
   scoreAll(jobs: readonly Job[], profile: Profile): ScoredJob[] {
     const index = indexProfile(profile, (name) => skillField(name) !== undefined);
     const now = this.now();
-    const scored = jobs.map((job): ScoredJob => {
-      const features = jobFeatures(job);
-      const breakdown = this.rules.map((rule) => rule.evaluate({ job, features, index, now }));
-      const points = breakdown.reduce((sum, r) => sum + r.points, 0);
-      let score = this.maxPoints > 0 ? Math.max(0, Math.min(100, Math.round((100 * points) / this.maxPoints))) : 0;
-      const relevance = breakdown
-        .filter((r) => r.rule === 'skills' || r.rule === 'title')
-        .reduce((sum, r) => sum + r.points, 0);
-      const gated = breakdown.some((r) => r.rule === 'skills') && relevance < RELEVANCE_MIN && score > GATED_MAX;
-      if (gated) score = GATED_MAX;
-      if (breakdown.some((r) => r.rule === 'language' && r.points < 0)) score = Math.min(score, LANGUAGE_CAP);
-      const matchedSkills = features.hardSkills.filter((s) => index.skillNames.has(s.toLowerCase()));
-      return {
-        job,
-        score,
-        verdict: verdictOf(score),
-        blocked: breakdown.some((r) => r.blocked),
-        excluded: breakdown.some((r) => r.excluded),
-        matchedSkills: [...matchedSkills, ...(index.customSkills?.find(features.text).map((h) => h.name) ?? [])],
-        missingSkills: features.hardSkills.filter((s) => !index.skillNames.has(s.toLowerCase())),
-        reasons: [
-          ...breakdown.flatMap((r) => r.reasons),
-          ...(gated ? [{ kind: 'minus' as const, text: 'Neither your skills nor your roles: score capped' }] : []),
-        ].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]),
-        breakdown,
-      };
-    });
-    return scored.sort(
-      (a, b) =>
-        Number(a.blocked) - Number(b.blocked) ||
-        b.score - a.score ||
-        (b.job.postedAt ?? '').localeCompare(a.job.postedAt ?? ''),
-    );
+    const weights = this.weights();
+    return jobs
+      .map((job) => this.score(job, index, now, weights))
+      .sort(
+        (a, b) =>
+          Number(a.blocked) - Number(b.blocked) ||
+          b.score - a.score ||
+          (b.job.postedAt ?? '').localeCompare(a.job.postedAt ?? ''),
+      );
+  }
+
+  private score(job: Job, index: ProfileIndex, now: Date, weights: Partial<Weights>): ScoredJob {
+    const features = jobFeatures(job);
+    const breakdown = this.rules.map((rule) => rule.evaluate({ job, features, index, now }));
+    const full = weightedScore(breakdown, weights);
+    const limit = limitOf(breakdown, full);
+    const score = limit?.max ?? full;
+    const place = breakdown.find((r) => r.rule === 'place');
+    const eligibility = judgeEligibility(job, features, index.profile, now, place);
+    const reasons: Reason[] = breakdown.flatMap((r) => r.reasons);
+    if (limit?.reason) reasons.push({ kind: 'minus', text: limit.reason });
+    for (const issue of eligibility.issues) {
+      if (!reasons.some((r) => r.text === issue.text)) reasons.push({ kind: 'warning', text: issue.text });
+    }
+    const { missing: missingMandatory, ...mandatory } = coverageOf(features, index, 'mandatory');
+    const { missing: missingPreferred, ...preferred } = coverageOf(features, index, 'preferred');
+    return {
+      job,
+      score,
+      verdict: verdictOf(score),
+      blocked: eligibility.status === 'ineligible',
+      excluded: breakdown.some((r) => r.excluded),
+      matchedSkills: [
+        ...features.hardSkills.filter((skill) => index.skillNames.has(skill.toLowerCase())),
+        ...(index.customSkills?.find(features.text).map((hit) => hit.name) ?? []),
+      ],
+      missingSkills: features.hardSkills.filter((skill) => !has(index, skill)),
+      reasons: reasons.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]),
+      breakdown,
+      eligibility,
+      mandatory,
+      preferred,
+      missingMandatory,
+      missingPreferred,
+      features,
+    };
   }
 }
