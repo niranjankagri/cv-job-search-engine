@@ -4,7 +4,7 @@
  * "Worldwide" / "Anywhere" -> open to all; "" or something unknown -> unknown.
  */
 import { cityMatcher, countryCodeOf, countryMatcher } from '../knowledge';
-import { countryByCode, REGION_WORDS, type Region } from '../knowledge/places';
+import { countryByCode, REGION_WORDS, US_STATE, type Region } from '../knowledge/places';
 
 export interface Place {
   readonly anywhere: boolean;
@@ -29,6 +29,7 @@ export function parsePlace(text: string): Place {
     city ??= name;
     countries.add(code);
   }
+  if (countries.size === 0 && US_STATE.test(text)) countries.add('US');
   for (const [regex, value] of REGION_WORDS) {
     if (!regex.test(text)) continue;
     if (value === 'anywhere') anywhere = true;
@@ -36,6 +37,27 @@ export function parsePlace(text: string): Place {
   }
   const unknown = !anywhere && countries.size === 0 && regions.size === 0;
   return { anywhere, countries, regions, unknown, ...(city ? { city } : {}) };
+}
+
+/** Words that may stand next to the place in a title: "US Remote", "Europe only". */
+const BESIDE_PLACE = /\b(100%|fully|remote|only|based|hybrid)(?!\p{L})/giu;
+
+/**
+ * The place a title names in a part of its own: "Senior QA Engineer - US Remote", "Nurse (New Jersey)". Boards often
+ * file such a job under "Anywhere". A place among other words ("Advisor, UK Market") is the work's subject, not a limit.
+ */
+export function placeOfTitle(title: string): Place | undefined {
+  for (const part of title.split(/\s[-–—]\s?|[()[\]|,;:]/)) {
+    const text = part.replace(BESIDE_PLACE, ' ').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const isWhole = (match: RegExpExecArray | null) => match?.[0].length === text.length;
+    const named =
+      countryMatcher().canonicalName(text) !== undefined ||
+      isWhole(US_STATE.exec(text)) ||
+      REGION_WORDS.some(([regex, value]) => value !== 'anywhere' && isWhole(regex.exec(text)));
+    if (named) return parsePlace(text);
+  }
+  return undefined;
 }
 
 /** Does the place include this country (directly, through its region, or because it is open to all)? */

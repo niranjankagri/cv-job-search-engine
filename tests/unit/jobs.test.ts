@@ -6,17 +6,11 @@ import { buildQuery, rolePhrase, shortPhrase } from '../../src/jobs/query-builde
 import { dedupe, search } from '../../src/jobs/search-service';
 import { createSource, createSources, SOURCE_IDS, sourceInfo } from '../../src/jobs/source-factory';
 import { salaryText } from '../../src/jobs/sources/source';
+import { webSearches } from '../../src/jobs/web-search';
 import type { SourceId } from '../../src/model/types';
-import { apiFixture } from '../builders/fixtures';
+import { apiFixture, fixtureForUrl } from '../builders/fixtures';
 import { aJob } from '../builders/job-builder';
 import { aProfile } from '../builders/profile-builder';
-
-const fixtureFor = (url: string): unknown => {
-  const host = new URL(url).host;
-  const name = (['remotive', 'jobicy', 'remoteok', 'arbeitnow'] as const).find((n) => host.includes(n));
-  if (!name) throw new Error(`No fixture for ${url}`);
-  return apiFixture(name);
-};
 
 describe('html', () => {
   it('keeps paragraphs and list items as lines and drops tags', () => {
@@ -41,7 +35,7 @@ describe('html', () => {
 describe('job board adapters', () => {
   it.each(SOURCE_IDS)('%s turns its recorded response into jobs', (id) => {
     const source = createSource(id);
-    const jobs = source.parse(fixtureFor(source.urls({ terms: ['qa'] })[0] ?? ''));
+    const jobs = source.parse(fixtureForUrl(source.urls({ terms: ['qa'] })[0] ?? ''));
     expect(jobs.length).toBe(3);
     for (const job of jobs) {
       expect(job.id.startsWith(`${id}:`)).toBe(true);
@@ -99,6 +93,33 @@ describe('job board adapters', () => {
     expect(first?.description).toContain('Wir suchen einen Digital Marketing Manager für unser Team');
   });
 
+  it('RemoteJobs.org: search phrases, salary, job type; no location is not "Worldwide"; hybrid is not remote', () => {
+    const source = createSource('remotejobs');
+    expect(source.urls({ terms: ['QA Engineer', 'Java', 'SQL', 'more'] })).toHaveLength(3);
+    expect(source.urls({ terms: ['QA & Test'] })[0]).toContain('q=QA%20%26%20Test');
+    const [payroll, bookkeeper, counsel] = source.parse(apiFixture('remotejobs'));
+    expect(payroll).toMatchObject({ title: 'Payroll & Benefits Specialist', company: 'Harbor People', salary: 'USD 60,000–75,000/year', jobType: 'full time', tags: ['Human Resources'] });
+    expect(bookkeeper).toMatchObject({ location: 'Remote', remote: true, salary: '20-25 USD per hour', jobType: 'part time, contract' });
+    expect(counsel).toMatchObject({ location: 'New York', remote: false });
+    const furniture = { data: [{ id: '1', title: 'T', url: 'https://remotejobs.org/x', location: '- Full-Time Remote Apply now Share:' }] };
+    expect(source.parse(furniture)[0]?.location).toBe('Remote');
+  });
+
+  it('Arbeitnow UK: its own site, ids and country', () => {
+    const source = createSource('arbeitnow-uk');
+    expect(source.urls({ terms: [] })[0]).toBe('https://www.arbeitnow.co.uk/api/job-board-api?page=1');
+    expect(source.parse(apiFixture('arbeitnow-uk'))[0]).toMatchObject({ id: 'arbeitnow-uk:warehouse-manager-leeds-1', source: 'arbeitnow-uk', countryHint: 'GB' });
+  });
+
+  it('Platsbanken: Swedish country names in English, remote only when the ad says so', () => {
+    const jobs = createSource('platsbanken').parse(apiFixture('platsbanken'));
+    expect(jobs.map((j) => [j.location, j.remote])).toEqual([
+      ['Göteborg, Sweden', false],
+      ['France', false],
+      ['Stockholm, Sweden', true],
+    ]);
+  });
+
   it('salary text from parts', () => {
     expect(salaryText(50000, 70000, 'EUR', 'yearly')).toBe('50,000-70,000 EUR per year');
     expect(salaryText(30, undefined, 'USD', 'hourly')).toBe('30 USD per hour');
@@ -113,25 +134,38 @@ describe('job board adapters', () => {
 
 describe('search', () => {
   it('asks every board, merges their jobs and reports each board', async () => {
-    const http: HttpClient = async (url) => fixtureFor(url);
+    const http: HttpClient = async (url) => fixtureForUrl(url);
     const result = await search(createSources(), { terms: ['QA Engineer'] }, http);
-    expect(result.jobs).toHaveLength(12);
+    expect(result.jobs).toHaveLength(21);
     expect(result.outcomes.map((o) => [o.source, o.count])).toEqual([
       ['remotive', 3],
       ['jobicy', 3],
       ['remoteok', 3],
+      ['remotejobs', 3],
       ['arbeitnow', 6],
+      ['arbeitnow-uk', 6],
+      ['platsbanken', 3],
     ]);
   });
 
   it('keeps the other boards when one fails', async () => {
     const http: HttpClient = async (url) => {
       if (url.includes('remoteok')) throw new HttpError(url, 503);
-      return fixtureFor(url);
+      return fixtureForUrl(url);
     };
     const result = await search(createSources(['remoteok', 'remotive']), { terms: [] }, http);
     expect(result.jobs).toHaveLength(3);
     expect(result.outcomes[0]).toMatchObject({ source: 'remoteok', count: 0, error: 'HTTP 503 from remoteok.com' });
+  });
+
+  it('tells how many boards have answered, failed ones too', async () => {
+    const http: HttpClient = async (url) => {
+      if (url.includes('remoteok')) throw new HttpError(url, 503);
+      return fixtureForUrl(url);
+    };
+    const seen: number[] = [];
+    await search(createSources(['remoteok', 'remotive', 'arbeitnow']), { terms: [] }, http, (n) => seen.push(n));
+    expect(seen).toEqual([1, 2, 3]);
   });
 
   it('shows a job that several boards carry once, the newest copy', () => {
@@ -164,8 +198,12 @@ describe('cache', () => {
         throw new Error('QuotaExceededError');
       },
     });
-    const client = cachedClient(async () => 'fresh', full, () => 1000);
+    const inner = vi.fn(async () => 'fresh');
+    const client = cachedClient(inner, full, () => 1000);
     expect(await client('https://a.test/x')).toBe('fresh');
+    // No storage, but still no second request while the page is open.
+    expect(await client('https://a.test/x')).toBe('fresh');
+    expect(inner).toHaveBeenCalledTimes(1);
     // The full store was cleared of cached responses, the profile was kept.
     expect(store.getItem('cvjse:cache:https://a.test/old')).toBeNull();
     expect(store.getItem('cvjse:v1:profile')).toBe('{}');
@@ -210,5 +248,34 @@ describe('query builder', () => {
     expect(rolePhrase('Senior Data Analyst (m/w/d)')).toBe('Data Analyst');
     expect(shortPhrase('Digital Marketing Manager')).toBe('Digital Manager');
     expect(shortPhrase('Nurse')).toBeUndefined();
+  });
+});
+
+describe('links to the big job sites', () => {
+  const links = (profile: Parameters<typeof webSearches>[0], title?: string) =>
+    Object.fromEntries(webSearches(profile, title).map((s) => [s.name, new URL(s.url)]));
+  const tester = aProfile().withTitles('Senior QA Engineer', 'C++ Developer').livingIn('IN').build();
+
+  it('role without its level, the place, and the national site', () => {
+    const found = links({ ...tester, city: 'Pune' });
+    expect(Object.keys(found)).toEqual(['LinkedIn', 'Indeed', 'Google Jobs', 'Company career pages', 'Naukri']);
+    expect(found.LinkedIn?.searchParams.get('keywords')).toBe('QA Engineer');
+    expect(found.LinkedIn?.searchParams.get('location')).toBe('Pune, India');
+    expect(found.Indeed?.host).toBe('in.indeed.com');
+    expect(found.Naukri?.href).toBe('https://www.naukri.com/qa-engineer-jobs-in-pune');
+  });
+
+  it('remote only: no city anywhere', () => {
+    const found = links({ ...tester, city: 'Pune', preference: { remote: true, onsite: false, relocate: false } });
+    expect(found.LinkedIn?.searchParams.get('f_WT')).toBe('2');
+    expect(found.Indeed?.searchParams.get('l')).toBe('Remote');
+    expect(Object.values(found).some((url) => /pune/i.test(url.href))).toBe(false);
+  });
+
+  it('another role, special characters, an unknown country, no role at all', () => {
+    expect(links(tester, 'C++ Developer').LinkedIn?.searchParams.get('keywords')).toBe('C++ Developer');
+    const { countryCode: _c, city: _t, ...nowhere } = tester;
+    expect(links(nowhere).Indeed?.host).toBe('www.indeed.com');
+    expect(webSearches({ ...tester, titles: [], headline: '' })).toEqual([]);
   });
 });

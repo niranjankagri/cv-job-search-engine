@@ -53,7 +53,7 @@ test.describe('results', () => {
     await expect(results.jobs).toHaveCount(1);
     await results.filterText('');
     await results.check('Remote only');
-    await expect(results.jobs).toHaveCount(all - 2);
+    await expect(results.jobs).toHaveCount(all - 8);
     await results.check('Remote only', false);
     await results.sortBy('Newest');
     await expect(results.job(0).title).toHaveText('QA Engineer');
@@ -70,6 +70,39 @@ test.describe('results', () => {
     await results.check(/^Saved \(1\)$/);
     await expect(results.jobs).toHaveCount(1);
     await expect(results.job(0).title).toHaveText('Clinical Nurse Educator');
+  });
+
+  test('a long list grows on demand and the focus goes to the first new job', async ({ cv, profile, results, boards }) => {
+    const job = (n: number) => ({ id: n, title: `Nurse ${n}`, url: `https://remotive.com/n/${n}`, company_name: `Clinic ${n}`, candidate_required_location: 'Worldwide', description: 'Patient care', publication_date: '2026-12-20T09:00:00' });
+    boards.answer('remotive', { jobs: Array.from({ length: 40 }, (_, i) => job(i + 1)) });
+    await cv.useSample('nurse');
+    await profile.findJobs();
+    await expect(results.jobs).toHaveCount(25);
+    await results.showMore.click();
+    await expect(results.showMore).toHaveCount(0);
+    expect(await results.jobs.count()).toBeGreaterThanOrEqual(40);
+    await expect(results.job(25).title.getByRole('link')).toBeFocused();
+  });
+
+  test('a job shows its description on demand, and every board its count', async ({ cv, profile, results }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await expect(results.boardCounts).toHaveCount(7);
+    const { description } = results.job(0);
+    await description.getByText('Job description').click();
+    await expect(description).toContainText('Playwright');
+  });
+
+  test('links to the big job sites follow the chosen role and carry nothing else @mobile', async ({ cv, profile, results }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    const linkedIn = results.webSearch.getByRole('link', { name: 'LinkedIn' });
+    await expect(linkedIn).toHaveAttribute('href', /keywords=QA\+Automation\+Engineer&location=Pune%2C\+India/);
+    await expect(linkedIn).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(results.webSearch.getByRole('link', { name: 'Naukri' })).toBeVisible();
+    await results.webSearch.getByLabel('Role').selectOption('Automation Engineer');
+    await expect(linkedIn).toHaveAttribute('href', /keywords=Automation\+Engineer&/);
+    for (const link of await results.webSearch.getByRole('link').all()) expect(await link.getAttribute('href')).not.toMatch(/Morgan|example\.com/i);
   });
 
   test('a board that is down is named, the others still show', async ({ cv, profile, results, boards }) => {
@@ -93,10 +126,11 @@ test.describe('results', () => {
 });
 
 test.describe('accessibility', () => {
-  test('no serious axe violations on any step @mobile', async ({ cv, profile, results, resume, page }) => {
+  for (const colorScheme of ['light', 'dark'] as const) test(`no serious axe violations on any step, ${colorScheme} @mobile`, async ({ cv, profile, results, resume, page }) => {
+    await page.emulateMedia({ colorScheme });
     const check = async () => {
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+      expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => [v.id, ...v.nodes.map((n) => n.html)])).toEqual([]);
     };
     await check();
     await cv.useSample('software-tester');
@@ -104,6 +138,8 @@ test.describe('accessibility', () => {
     await check();
     await profile.findJobs();
     await expect(results.job(0).root).toBeVisible();
+    await check();
+    await results.job(0).description.getByText('Job description').click();
     await check();
     await results.job(0).resumeButton.click();
     await expect(resume.preview).toBeVisible();

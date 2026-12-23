@@ -15,7 +15,10 @@ export const BOARDS = {
   remotive: 'https://remotive.com/api/**',
   jobicy: 'https://jobicy.com/api/**',
   remoteok: 'https://remoteok.com/api**',
+  remotejobs: 'https://remotejobs.org/api/**',
   arbeitnow: 'https://www.arbeitnow.com/api/**',
+  'arbeitnow-uk': 'https://www.arbeitnow.co.uk/api/**',
+  platsbanken: 'https://jobsearch.api.jobtechdev.se/**',
 } as const;
 export type Board = keyof typeof BOARDS;
 
@@ -25,6 +28,7 @@ const fixture = (board: Board): string => readFileSync(`tests/fixtures/api/${boa
 export class FakeBoards {
   readonly requests: string[] = [];
   private readonly failing = new Set<Board>();
+  private readonly answers = new Map<Board, string>();
 
   constructor(private readonly page: Page) {}
 
@@ -39,11 +43,16 @@ export class FakeBoards {
             status: 200,
             contentType: 'application/json',
             headers: { 'access-control-allow-origin': '*' },
-            body: fixture(board),
+            body: this.answers.get(board) ?? fixture(board),
           });
         }
       });
     }
+  }
+
+  /** Replaces a board's recorded answer. */
+  answer(board: Board, body: unknown): void {
+    this.answers.set(board, JSON.stringify(body));
   }
 
   fail(board: Board): void {

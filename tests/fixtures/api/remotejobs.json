@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "id": "a1f0-01",
+      "title": "Payroll &amp; Benefits Specialist",
+      "url": "https://remotejobs.org/remote-jobs/payroll-benefits-specialist-harbor",
+      "apply_url": "https://remotejobs.org/remote-jobs/payroll-benefits-specialist-harbor",
+      "company": {
+        "name": "Harbor People"
+      },
+      "category": {
+        "name": "Human Resources",
+        "slug": "human-resources"
+      },
+      "location": "Remote (US)",
+      "location_normalization": {
+        "scope": "restricted",
+        "work_arrangement": "remote",
+        "allowed_countries": [
+          "US"
+        ]
+      },
+      "salary_text": "USD 60,000–75,000/year",
+      "salary_min": 60000,
+      "salary_max": 75000,
+      "salary_currency": "USD",
+      "salary_period": "year",
+      "employment_types": [
+        "FULL_TIME"
+      ],
+      "description": "<p>Run payroll for 400 people in ADP and answer their questions about benefits.</p>",
+      "posted_at": "2026-12-18T09:00:00+00:00"
+    },
+    {
+      "id": "a1f0-02",
+      "title": "Bookkeeper",
+      "url": "https://remotejobs.org/remote-jobs/bookkeeper-tallow",
+      "company": {
+        "name": "Tallow & Co"
+      },
+      "category": {
+        "name": "Accounting",
+        "slug": "accounting"
+      },
+      "location": null,
+      "location_normalization": {
+        "scope": "unknown",
+        "work_arrangement": "unknown"
+      },
+      "salary_text": null,
+      "salary_min": 20,
+      "salary_max": 25,
+      "salary_currency": "USD",
+      "salary_period": "hour",
+      "employment_types": [
+        "PART_TIME",
+        "CONTRACT"
+      ],
+      "description": "<p>Monthly closing in QuickBooks for small shops.</p>",
+      "posted_at": "2026-12-17T09:00:00+00:00"
+    },
+    {
+      "id": "a1f0-03",
+      "title": "Legal Counsel",
+      "url": "https://remotejobs.org/remote-jobs/legal-counsel-fenwick",
+      "company": {
+        "name": "Fenwick Labs"
+      },
+      "category": {
+        "name": "Legal",
+        "slug": "legal"
+      },
+      "location": "New York",
+      "location_normalization": {
+        "scope": "restricted",
+        "work_arrangement": "hybrid"
+      },
+      "salary_text": null,
+      "salary_min": null,
+      "salary_max": null,
+      "employment_types": null,
+      "description": "<p>Commercial contracts, two days a week in the office.</p>",
+      "posted_at": "2026-12-16T09:00:00+00:00"
+    }
+  ],
+  "pagination": {
+    "total": 3,
+    "limit": 50,
+    "offset": 0,
+    "has_more": false
+  }
+}

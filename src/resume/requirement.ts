@@ -4,7 +4,7 @@
  * The match is measured on the resume's own text, not on the profile: editing the resume changes it at once, and it
  * answers the question a recruiter (or their software) asks: "is it on the page?"
  */
-import { isSoftSkill, skillMatcher } from '../knowledge';
+import { isSoftSkill, skillMatcher, titleMatcher } from '../knowledge';
 import { TermMatcher } from '../knowledge/term-matcher';
 import { requiredYears } from '../match/job-features';
 import type { Profile } from '../model/types';
@@ -15,6 +15,19 @@ export interface JobTarget {
   readonly title: string;
   readonly company: string;
   readonly text: string;
+}
+
+/**
+ * The job title of a pasted description: a "Job title: ..." line, or one of the first lines when it holds a known
+ * title and is short enough to be one. Undefined when neither is there.
+ */
+export function guessTitle(text: string): string | undefined {
+  const lines = text.split('\n').map((l) => l.replace(/^[\s#*•-]+|[\s*]+$/g, '')).filter(Boolean);
+  for (const line of lines.slice(0, 15)) {
+    const named = /^(?:job title|title|position|role|stellenbezeichnung)\s*[:–-]\s*(.{3,80})$/i.exec(line);
+    if (named?.[1]) return named[1].trim();
+  }
+  return lines.slice(0, 5).find((l) => l.length <= 80 && !/[.!?:]$/.test(l) && titleMatcher().find(l).length > 0);
 }
 
 export interface AskedSkill {

@@ -4,7 +4,7 @@ import { parseProfile } from '../../src/cv/profile-parser';
 import { splitSections } from '../../src/cv/sections';
 import { experienceLines, plainLines } from '../../src/resume/cv-lines';
 import { escapeXml, resumeToDocx } from '../../src/resume/docx-writer';
-import { matchReport, type JobTarget } from '../../src/resume/requirement';
+import { guessTitle, matchReport, type JobTarget } from '../../src/resume/requirement';
 import { linesToText, resumeFileName, resumeToText, textToLines, type Resume, type ResumeLine } from '../../src/resume/resume';
 import { tailorResume } from '../../src/resume/tailor';
 import { crc32 } from '../../src/resume/zip';
@@ -186,4 +186,13 @@ describe('files', () => {
     expect(resumeFileName(resume, 'QA / Test: Engineer (m/w/d)', 'docx')).toBe('Alex-Morgan-Resume-QA-Test-Engineer-m-w-d.docx');
     expect(resumeFileName({ ...resume, name: 'Søren Łódź' }, '', 'txt')).toBe('Søren-Łódź-Resume.txt');
   });
+});
+
+describe('job title of a pasted description', () => {
+  it.each([
+    ['Acme Ltd\nJob title: Lead Beekeeper\nWe keep bees.', 'Lead Beekeeper'],
+    ['## Senior QA Engineer (m/f/d)\nAcme, Berlin', 'Senior QA Engineer (m/f/d)'],
+    ['About us\nWe are looking for a QA Engineer who likes bees.', undefined],
+    ['', undefined],
+  ])('%j -> %j', (text, title) => expect(guessTitle(text)).toBe(title));
 });

@@ -3,15 +3,12 @@ import { Controller } from '../../src/app/controller';
 import { AppStorage } from '../../src/app/storage';
 import { DEFAULT_FILTERS, visibleResults, type AppState } from '../../src/app/store';
 import { MemoryStore } from '../../src/jobs/cache';
+import { SOURCE_IDS } from '../../src/jobs/source-factory';
 import type { HttpClient } from '../../src/jobs/http';
-import { apiFixture, sampleCv } from '../builders/fixtures';
+import { fixtureForUrl, sampleCv } from '../builders/fixtures';
 import { TODAY } from '../builders/job-builder';
 
-const fixtureHttp: HttpClient = async (url) => {
-  const name = (['remotive', 'jobicy', 'remoteok', 'arbeitnow'] as const).find((n) => new URL(url).host.includes(n));
-  if (!name) throw new Error(`unexpected ${url}`);
-  return apiFixture(name);
-};
+const fixtureHttp: HttpClient = async (url) => fixtureForUrl(url);
 
 function setup(http: HttpClient = fixtureHttp, store = new MemoryStore()) {
   const storage = new AppStorage(store);
@@ -77,7 +74,7 @@ describe('controller: CV -> profile -> jobs', () => {
     await controller.findJobs();
     const state = controller.store.get();
     expect(state.status).toEqual({ kind: 'idle', message: 'Jobicy did not answer; showing the other boards.' });
-    expect(state.results.length).toBe(9);
+    expect(state.results.length).toBe(18);
   });
 
   it('error status when every board fails', async () => {
@@ -199,7 +196,7 @@ describe('saved jobs, filters, storage', () => {
     const storage = new AppStorage(store);
     expect(storage.loadProfile()).toBeUndefined();
     expect(storage.loadSaved()).toEqual({});
-    expect(storage.loadSources()).toEqual(['remotive', 'jobicy', 'remoteok', 'arbeitnow']);
+    expect(storage.loadSources()).toEqual(SOURCE_IDS);
   });
 
   it('cannot go to the profile or jobs step without a profile', () => {
@@ -287,5 +284,35 @@ describe('resume for a job', () => {
     controller.forgetEverything();
     expect(controller.store.get().resume).toBeUndefined();
     expect(controller.store.get().cvText).toBeUndefined();
+  });
+
+  it('a description given before the CV: reading the CV writes the resume, once', () => {
+    const { controller } = setup();
+    controller.requestResume({ title: '', company: '', text: 'Senior Nurse\nWound care and patient care.' });
+    expect(controller.store.get()).toMatchObject({ step: 'cv', status: { kind: 'idle', message: expect.stringContaining('choose your CV') } });
+    controller.readCv(sampleCv('nurse'));
+    expect(controller.store.get()).toMatchObject({ step: 'resume', resume: { target: { title: 'Senior Nurse' } } });
+    expect(controller.store.get().pendingTarget).toBeUndefined();
+    controller.readCv(sampleCv('nurse'));
+    expect(controller.store.get()).toMatchObject({ step: 'profile' });
+  });
+
+  it('a description given when the CV is known: at once; an empty one is refused', async () => {
+    const { controller } = setup();
+    await controller.readSample('nurse');
+    controller.requestResume({ title: '', company: '', text: '  ' });
+    expect(controller.store.get().status.message).toBe('Paste the job description first.');
+    controller.requestResume({ title: '', company: '', text: 'Patient care' });
+    expect(controller.store.get()).toMatchObject({ step: 'resume', resume: { target: { title: '' } } });
+  });
+
+  it('after a reload the chosen job is kept until the CV is there again', async () => {
+    const { controller, storage } = await withJobs();
+    const job = controller.store.get().results[0]!.job;
+    const reloaded = new Controller({ storage, http: fixtureHttp, loadSample: async () => '' });
+    reloaded.createResumeForJob(job);
+    expect(reloaded.store.get()).toMatchObject({ step: 'resume', pendingTarget: { title: job.title } });
+    reloaded.readCv(sampleCv('software-tester'));
+    expect(reloaded.store.get()).toMatchObject({ step: 'resume', resume: { target: { title: job.title, company: job.company } } });
   });
 });

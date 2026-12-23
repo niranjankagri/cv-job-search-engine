@@ -38,8 +38,13 @@ export async function search(
   sources: readonly JobSource[],
   query: SearchQuery,
   http: HttpClient,
+  /** Called each time a board has answered or failed. */
+  onAnswer: (answered: number) => void = () => undefined,
 ): Promise<SearchResult> {
-  const settled = await Promise.allSettled(sources.map((source) => fetchJobs(source, query, http)));
+  let answered = 0;
+  const settled = await Promise.allSettled(
+    sources.map((source) => fetchJobs(source, query, http).finally(() => onAnswer((answered += 1)))),
+  );
   const outcomes: SourceOutcome[] = [];
   const jobs: Job[] = [];
   settled.forEach((result, i) => {

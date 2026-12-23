@@ -1,0 +1,85 @@
+{
+  "total": {
+    "value": 3
+  },
+  "hits": [
+    {
+      "id": "700001",
+      "headline": "Snickare till nybyggen",
+      "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/700001",
+      "description": {
+        "text": "Vi söker en snickare till vårt team och du får arbeta med nya hus. Du är van att läsa ritningar och att arbeta själv eller i lag. Arbetet är varierat och vi erbjuder ett tryggt jobb. Körkort är ett krav och det är bra om du har erfarenhet från byggen, men det är inte ett måste. Välkommen med din ansökan!"
+      },
+      "employer": {
+        "name": "Västkustens Bygg AB"
+      },
+      "occupation": {
+        "label": "Snickare"
+      },
+      "working_hours_type": {
+        "label": "Heltid"
+      },
+      "workplace_model": {
+        "label": "Arbete på plats"
+      },
+      "workplace_address": {
+        "city": "Göteborg",
+        "municipality": "Göteborg",
+        "country": "Sverige"
+      },
+      "publication_date": "2026-12-15T10:00:00"
+    },
+    {
+      "id": "700002",
+      "headline": "Truck Driver, long distance",
+      "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/700002",
+      "description": {
+        "text": "Drive between Lyon and Paris. A C+E licence is needed for this job."
+      },
+      "employer": {
+        "name": "Nordlast AB"
+      },
+      "occupation": {
+        "label": "Lastbilsförare"
+      },
+      "working_hours_type": {
+        "label": "Heltid"
+      },
+      "workplace_model": {
+        "label": null
+      },
+      "workplace_address": {
+        "city": null,
+        "municipality": null,
+        "country": "Frankrike"
+      },
+      "publication_date": "2026-12-14T10:00:00"
+    },
+    {
+      "id": "700003",
+      "headline": "Translator, English to Swedish",
+      "webpage_url": "https://arbetsformedlingen.se/platsbanken/annonser/700003",
+      "description": {
+        "text": "Translate manuals from home. Fluent Swedish required."
+      },
+      "employer": {
+        "name": "Ordbro AB"
+      },
+      "occupation": {
+        "label": "Översättare"
+      },
+      "working_hours_type": {
+        "label": "Heltid"
+      },
+      "workplace_model": {
+        "label": "Distansarbete"
+      },
+      "workplace_address": {
+        "city": "Stockholm",
+        "municipality": "Stockholm",
+        "country": "Sverige"
+      },
+      "publication_date": "2026-12-13T10:00:00"
+    }
+  ]
+}

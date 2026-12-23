@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "slug": "warehouse-manager-leeds-1",
+      "company_name": "Aire Freight",
+      "title": "Warehouse Manager",
+      "description": "&lt;p&gt;Lead a night shift of 30 in our Leeds warehouse.&lt;/p&gt;",
+      "remote": false,
+      "url": "https://www.arbeitnow.co.uk/jobs/companies/x/warehouse-manager-leeds-1",
+      "tags": [
+        "Logistics"
+      ],
+      "job_types": [],
+      "location": "Leeds",
+      "created_at": 1797500000
+    },
+    {
+      "slug": "sous-chef-london-2",
+      "company_name": "The Copper Pan",
+      "title": "Sous Chef",
+      "description": "&lt;p&gt;Run the pass of a 60-seat kitchen.&lt;/p&gt;",
+      "remote": false,
+      "url": "https://www.arbeitnow.co.uk/jobs/companies/x/sous-chef-london-2",
+      "tags": [
+        "Hospitality"
+      ],
+      "job_types": [],
+      "location": "London",
+      "created_at": 1797400000
+    },
+    {
+      "slug": "site-engineer-bristol-3",
+      "company_name": "Avon Build",
+      "title": "Site Engineer",
+      "description": "&lt;p&gt;Setting out and quality checks on a housing site.&lt;/p&gt;",
+      "remote": false,
+      "url": "https://www.arbeitnow.co.uk/jobs/companies/x/site-engineer-bristol-3",
+      "tags": [
+        "Construction"
+      ],
+      "job_types": [],
+      "location": "Bristol",
+      "created_at": 1797300000
+    }
+  ],
+  "links": {
+    "next": null
+  },
+  "meta": {
+    "current_page": 1
+  }
+}

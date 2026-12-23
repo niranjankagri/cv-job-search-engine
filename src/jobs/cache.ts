@@ -3,7 +3,8 @@
  *
  * The boards are free and ask not to be hammered (Remotive: a few calls a day are plenty, its data is delayed
  * anyway). Changing the profile and searching again should not call them again, so every response is kept in
- * localStorage for a while, per URL. A full storage (quota) only means no caching, never a failed search.
+ * localStorage for a while, per URL, and in memory while the page is open: browsers give a site about 5 MB, less than
+ * a search over all boards can bring. A full storage only means asking again after a reload, never a failed search.
  */
 import type { HttpClient } from './http';
 
@@ -29,8 +30,11 @@ export function cachedClient(
   ttlFor: (url: string) => number,
   now: () => number = Date.now,
 ): HttpClient {
+  const memory = new Map<string, Entry>();
   return async (url) => {
     const key = PREFIX + url;
+    const recent = memory.get(key);
+    if (recent && now() - recent.savedAt < ttlFor(url)) return recent.body;
     const raw = store.getItem(key);
     if (raw) {
       try {
@@ -41,8 +45,10 @@ export function cachedClient(
       }
     }
     const body = await inner(url);
+    const entry: Entry = { savedAt: now(), body };
+    memory.set(key, entry);
     try {
-      store.setItem(key, JSON.stringify({ savedAt: now(), body } satisfies Entry));
+      store.setItem(key, JSON.stringify(entry));
     } catch {
       clearCache(store); // Quota full: make room for next time, this search still gets its data.
     }
