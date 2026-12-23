@@ -263,3 +263,13 @@ describe('result statistics', () => {
     }
   });
 });
+
+describe('"is a must" means required', () => {
+  it('in a sentence of its own', () => {
+    const result = score(
+      aJob().titled('QA Engineer').describedAs('Java is used here. Docker is a must.').build(),
+      tester().build(),
+    );
+    expect(result.missingMandatory).toEqual(['Docker']);
+  });
+});

@@ -47,7 +47,7 @@ const CUES: ReadonlyArray<[Exclude<Necessity, 'mentioned'>, RegExp]> = [
   ['preferred', new RegExp(`\\b(?:${OPTIONAL_WORDS})\\b`, 'i')],
   [
     'mandatory',
-    /\b(?:required|requires?|requirements?|mandatory|must[- ]haves?|must (?:have|know|be)|essential|necessary|you(?:'ll| will)? need|we need|needed|erforderlich|voraussetzung|zwingend|krav)\b/i,
+    /\b(?:required|requires?|requirements?|mandatory|must[- ]haves?|must (?:have|know|be)|(?:is|are) (?:a|an absolute) must|essential|necessary|you(?:'ll| will)? need|we need|needed|erforderlich|voraussetzung|zwingend|krav)\b/i,
   ],
 ];
 
