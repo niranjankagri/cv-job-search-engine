@@ -67,6 +67,10 @@ export function skillWordings(text: string, extra: readonly string[] = []): Map<
 export const customSkills = (profile: Profile): string[] =>
   profile.skills.map((s) => s.name).filter((name) => !skillMatcher().canonicalName(name));
 
+/** The posting's words for a skill, but "TypeScript" for its "typescript"; phrases such as "test automation" stay. */
+const labelOf = (name: string, word = name): string =>
+  !word.includes(' ') && word.toLowerCase() === name.toLowerCase() ? name : word;
+
 export function readRequirement(target: JobTarget, profile: Profile): Requirement {
   const years = requiredYears(target.text);
   const found = skillWordings(`${target.title}\n${target.text}`, customSkills(profile));
@@ -77,7 +81,7 @@ export function readRequirement(target: JobTarget, profile: Profile): Requiremen
     necessity,
     skills: [...found]
       .filter(([name]) => necessity[name] !== 'unnecessary')
-      .map(([name, words]) => ({ name, label: words[0] ?? name })),
+      .map(([name, words]) => ({ name, label: labelOf(name, words[0]) })),
     ...(years ? { years } : {}),
   };
 }

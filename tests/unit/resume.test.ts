@@ -211,7 +211,7 @@ describe('tailoring', () => {
 });
 
 describe('skill groups in the skills section', () => {
-  it('"Languages: Java, SQL" under Skills is not the spoken languages', () => {
+  it('a line "Languages: Java, SQL" under Skills is not the spoken languages', () => {
     const sections = splitSections('Jo Roe\nSkills\nTools: Git\nLanguages: Java, SQL\nLanguages: English, Hindi');
     expect(sections.filter((s) => s.kind === 'languages').map((s) => s.lines)).toEqual([['English, Hindi']]);
   });
@@ -233,6 +233,16 @@ describe('match report', () => {
     expect(report.listedOnly.map((s) => s.label)).toEqual(['Python']);
     expect(report.missing.map((s) => s.label)).toEqual(['Kubernetes']);
     expect(requirement.years).toBe(5);
+  });
+
+  it('spells a name properly when the posting does not, and keeps the wording of phrases', () => {
+    const { requirement } = tailor(
+      'Jo Roe\nQA Engineer',
+      aTarget('Role').asking('typescript, ci/cd, marketing automation').build(),
+    );
+    expect(requirement.skills.map((s) => s.label)).toEqual(
+      expect.arrayContaining(['TypeScript', 'CI/CD', 'marketing automation']),
+    );
   });
 
   it('knows skills only the CV names', () => {
@@ -264,7 +274,7 @@ describe('editing as text', () => {
 describe('files', () => {
   const { resume } = tailor(sampleCv('software-tester'), aTarget('QA').build());
 
-  it('.docx reads back with the same text, and as the same person', async () => {
+  it('the .docx reads back with the same text, and as the same person', async () => {
     const text = await docxToText(resumeToDocx(resume));
     for (const line of [resume.name, ...resume.contact, ...resume.sections.flatMap((s) => s.lines.map((l) => l.text))])
       expect(text).toContain(line);
@@ -279,7 +289,7 @@ describe('files', () => {
     expect(escapeXml('R&D <b> "x"\u0007')).toBe('R&amp;D &lt;b&gt; &quot;x&quot;');
   });
 
-  it('CRC-32 check value', () => expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926));
+  it('gives the CRC-32 check value', () => expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926));
 
   it('an emptied section leaves no heading behind', () => {
     const cut = { ...resume, sections: resume.sections.map((s) => (s.kind === 'education' ? { ...s, lines: [] } : s)) };

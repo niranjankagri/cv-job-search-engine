@@ -101,6 +101,7 @@ function moving({ profile, location, options }: LetterRequest): string[] {
 export function writeLetter(request: LetterRequest): Letter {
   const { cvText, profile, target, options, today } = request;
   const { style } = options;
+  const motivation = options.motivation.trim() && sentence(options.motivation);
   const details = readDetails(cvText, today);
   const report = matchReport(readRequirement(target, profile), originalResume(cvText, profile));
   const general = !target.text.trim() && !target.title.trim();
@@ -167,12 +168,12 @@ export function writeLetter(request: LetterRequest): Letter {
 
   const body =
     style === 'leadership'
-      ? [opening, options.motivation, background.join(' '), lead, match, proof]
+      ? [opening, motivation, background.join(' '), lead, match, proof]
       : style === 'technical'
-        ? [opening, match, proof, background.join(' '), options.motivation]
+        ? [opening, match, proof, background.join(' '), motivation]
         : style === 'concise'
-          ? [[opening, ...background, match].filter(Boolean).join(' '), proof, options.motivation]
-          : [opening, options.motivation, background.join(' '), match, proof, education, languages];
+          ? [[opening, ...background, match].filter(Boolean).join(' '), proof, motivation]
+          : [opening, motivation, background.join(' '), match, proof, education, languages];
 
   const text = [
     sender,

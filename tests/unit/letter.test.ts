@@ -57,7 +57,7 @@ describe('cover letter', () => {
 
   it('manager and motivation are the user\u2019s; the hints ask for them while they are missing', () => {
     expect(letter().hints[0]).toContain('why you want this job');
-    const { text, hints } = letter({ hiringManager: 'Dr Lee', motivation: 'I use your product every day.' });
+    const { text, hints } = letter({ hiringManager: 'Dr Lee', motivation: ' I use your product every day' });
     expect(text).toContain('Dear Dr Lee,');
     expect(text).toContain('I use your product every day.');
     expect(hints).toHaveLength(1);
