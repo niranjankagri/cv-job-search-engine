@@ -41,7 +41,10 @@ export const STAR = [
 /** Questions about one skill, by what kind of skill it is. {skill} is replaced. */
 const TECHNICAL: Partial<Readonly<Record<Field, readonly string[]>>> = {
   software: ['How do you structure a larger piece of work in {skill}?', 'Describe a hard bug you solved in {skill}.'],
-  testing: ['How do you decide what to test with {skill}, and what not?', 'How do you keep tests with {skill} stable?'],
+  testing: [
+    'How do you decide where {skill} is worth the effort, and where not?',
+    'Describe a problem that {skill} helped you to find in time.',
+  ],
   data: [
     'How do you check that your results from {skill} are right?',
     'What was the largest data set you handled with {skill}?',
@@ -134,7 +137,7 @@ export function prepareInterview(
         },
       ],
     },
-    { id: 'technical', title: 'Skills the job asks for', questions: technical },
+    { id: 'technical', title: general ? 'Your main skills' : 'Skills the job asks for', questions: technical },
     {
       id: 'missing',
       title: 'Skills you do not show yet',
@@ -158,7 +161,7 @@ export function prepareInterview(
       questions: [
         {
           text: 'You improved how something is done.',
-          tip: 'Use the four steps below.',
+          tip: 'Tell it in the four steps of STAR.',
           ...cite(lineWith(/\b(?:improv|introduc|reduc|increas|automat|built|created|set up)\w*/i)),
         },
         { text: 'Something went wrong and it was your responsibility.' },
