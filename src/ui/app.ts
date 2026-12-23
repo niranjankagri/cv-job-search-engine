@@ -5,7 +5,7 @@
  */
 import type { Controller } from '../app/controller';
 import type { AppState, Step } from '../app/store';
-import { SOURCE_INFO } from '../jobs/source-factory';
+import { isAvailable, SOURCE_INFO } from '../jobs/source-factory';
 import { hasUnkeptWork } from './components/document-panel';
 import { emptyState } from './components/empty';
 import { button } from './components/forms';
@@ -223,20 +223,27 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
   showTheme(state);
 }
 
-const footer = (controller: Controller): HTMLElement =>
-  h(
+function footer(controller: Controller): HTMLElement {
+  // The boards behind the server are named once it has answered.
+  const boards = h('span', {});
+  const show = () => {
+    const names = SOURCE_INFO.filter((info) => isAvailable(info, controller.store.get().server));
+    mount(
+      boards,
+      ...names.flatMap((info, i) => [
+        h('a', { href: info.homepage, target: '_blank', rel: 'noopener' }, info.name),
+        i < names.length - 1 ? ', ' : '',
+      ]),
+    );
+  };
+  show();
+  controller.store.subscribe((state, before) => {
+    if (state.server !== before.server) show();
+  });
+  return h(
     'footer',
     { class: 'no-print' },
-    h(
-      'p',
-      {},
-      'Jobs from ',
-      SOURCE_INFO.flatMap((info, i) => [
-        h('a', { href: info.homepage, target: '_blank', rel: 'noopener' }, info.name),
-        i < SOURCE_INFO.length - 1 ? ', ' : '',
-      ]),
-      '. Every posting links to its original page; apply there.',
-    ),
+    h('p', {}, 'Jobs from ', boards, '. Every posting links to its original page; apply there.'),
     h(
       'p',
       { 'data-testid': 'privacy' },
@@ -247,3 +254,4 @@ const footer = (controller: Controller): HTMLElement =>
       }),
     ),
   );
+}

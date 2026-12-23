@@ -3,6 +3,7 @@
  * page re-renders the parts that listen. State changes are plain object copies, so a listener can compare the old
  * and new value of the part it shows.
  */
+import type { ServerInfo } from '../jobs/relay';
 import type { SourceOutcome } from '../jobs/search-service';
 import type { LetterOptions } from '../letter/letter';
 import type { BoardId, CompanyBoard, Job, Profile, ScoredJob } from '../model/types';
@@ -106,7 +107,13 @@ export interface AppState {
   readonly interviewNotes: Readonly<Record<string, InterviewNotes>>;
   /** A job the user wants a resume for, given before the CV: written as soon as the CV is read. In memory only. */
   readonly pendingTarget?: JobTarget;
-  /** The browser has a language model that is ready to use. */
+  /** The app's server, once it has answered; without one the page does everything itself. */
+  readonly server?: ServerInfo;
+  /** There is a server, but it has not answered yet (a free one sleeps when nobody uses it). */
+  readonly serverWaking: boolean;
+  /** Lets the user use the server's language model. */
+  readonly accessCode: string;
+  /** A language model is switched on and ready to use. */
   readonly assistantReady: boolean;
 }
 

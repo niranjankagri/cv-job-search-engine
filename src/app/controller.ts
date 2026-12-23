@@ -9,6 +9,7 @@ import { parseProfile } from '../cv/profile-parser';
 import { extractText } from '../cv/text-extractor';
 import { keyValueCache, type ResponseCache } from '../jobs/cache';
 import type { HttpClient } from '../jobs/http';
+import type { ServerInfo } from '../jobs/relay';
 import { Scorer } from '../match/scorer';
 import type { BoardId, Job, Profile } from '../model/types';
 import type { AskedSkill, JobTarget } from '../resume/requirement';
@@ -38,6 +39,10 @@ export interface ControllerDeps {
   readonly documents?: Table<StoredDocument>;
   /** Optional language model for wording. */
   readonly assistant?: TextAssistant;
+  /** The same on the app's server; used only when the server offers it and the user switched it on. */
+  readonly serverAssistant?: TextAssistant;
+  /** Set when the page belongs to a server: asks what it offers. */
+  readonly connectServer?: () => Promise<ServerInfo>;
   readonly wait?: (ms: number) => Promise<void>;
 }
 
@@ -65,6 +70,8 @@ export function initialState(storage: AppStorage): AppState {
     settings: storage.load('settings'),
     documents: [],
     interviewNotes: storage.load('interview'),
+    serverWaking: false,
+    accessCode: storage.load('accessCode'),
     assistantReady: false,
   };
 }
@@ -114,6 +121,15 @@ export class Controller {
     this.data = new DataActions(context, () => this.search.rescore());
     // Saved jobs are on the page at once, without a new search.
     if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
+  }
+
+  /** Asks the app's server, if there is one, what it offers. The page works meanwhile, and without it. */
+  async connectServer(): Promise<void> {
+    if (!this.deps.connectServer) return;
+    this.store.update({ serverWaking: true });
+    const server = await this.deps.connectServer().catch(() => undefined);
+    this.store.update({ serverWaking: false, ...(server ? { server } : {}) });
+    await this.checkAssistant();
   }
 
   /** Brings back what an earlier visit left: kept documents, and the last results. */
@@ -223,20 +239,31 @@ export class Controller {
 
   // ---- Optional language model ----
 
+  /** The one the user switched on; the server's goes first. */
   get assistant(): TextAssistant | undefined {
-    return this.deps.assistant;
+    const { settings, server } = this.store.get();
+    if (settings.useServerAssistant && server?.assistant) return this.deps.serverAssistant;
+    return settings.useAssistant ? this.deps.assistant : undefined;
+  }
+
+  get serverAssistant(): TextAssistant | undefined {
+    return this.deps.serverAssistant;
+  }
+
+  setAccessCode(code: string): void {
+    this.deps.storage.save('accessCode', code.trim());
+    this.store.update({ accessCode: code.trim() });
+    void this.checkAssistant();
   }
 
   async checkAssistant(): Promise<void> {
-    const on = this.store.get().settings.useAssistant;
-    const ready = on && !!(await this.deps.assistant?.isAvailable().catch(() => false));
+    const ready = !!(await this.assistant?.isAvailable().catch(() => false));
     if (ready !== this.store.get().assistantReady) this.store.update({ assistantReady: ready });
   }
 
   /** Never used before the user switched it on. */
   async ask(task: AssistantTask, input: string): Promise<AssistantResult> {
-    const allowed = this.store.get().settings.useAssistant ? this.deps.assistant : undefined;
-    return askAssistant(allowed, task, input);
+    return askAssistant(this.assistant, task, input);
   }
 
   // ---- Pages and messages ----
@@ -250,7 +277,8 @@ export class Controller {
     this.resumes.reset();
     void this.search.reset();
     void this.documents.clear();
-    this.store.replace({ ...initialState(this.deps.storage), step: 'cv' });
+    const { server, serverWaking } = this.store.get();
+    this.store.replace({ ...initialState(this.deps.storage), step: 'cv', serverWaking, ...(server ? { server } : {}) });
   }
 
   private busy(message: string): void {

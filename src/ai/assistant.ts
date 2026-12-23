@@ -1,10 +1,9 @@
 /**
  * Optional help with wording from a language model. The app works fully without it.
  *
- * Only one provider exists: the model that some browsers bring along (Chrome's built-in "LanguageModel"). It runs on
- * the user's own computer, so nothing is sent anywhere. The interface leaves room for others, but an external service
- * would need the user's documents and a key, which a page without a server cannot protect; the page's security policy
- * therefore blocks such calls.
+ * Two providers: the model that some browsers bring along (Chrome's built-in "LanguageModel"), which runs on the user's
+ * own computer, and the one on the app's server, where the app has one. That one gets the text in question, so it has its
+ * own switch, says so, and needs an access code. The key of the service stays on the server.
  */
 import { skillWordings } from '../resume/requirement';
 
@@ -13,7 +12,7 @@ export interface TextAssistant {
   /** Said to the user before the first use. */
   readonly privacy: string;
   isAvailable(): Promise<boolean>;
-  complete(instructions: string, input: string, signal?: AbortSignal): Promise<string>;
+  complete(task: AssistantTask, input: string, signal?: AbortSignal): Promise<string>;
 }
 
 export const ASSISTANT_TASKS = {
@@ -30,6 +29,8 @@ export const ASSISTANT_TASKS = {
   'interview-questions':
     'Write eight interview questions for this job posting. Do not write answers. One question per line.',
 } as const;
+/** Characters of the user's text per request. */
+export const MAX_INPUT = 12_000;
 export type AssistantTask = keyof typeof ASSISTANT_TASKS;
 
 /** Tasks whose answer replaces the user's text: it may not contain anything the text did not say. */
@@ -39,6 +40,9 @@ export type AssistantResult =
   | { readonly ok: true; readonly text: string }
   /** The caller keeps what it had; `reason` is for the user. */
   | { readonly ok: false; readonly reason: string };
+
+/** A failure with an explanation for the user. */
+export class AssistantError extends Error {}
 
 const numbers = (text: string): Set<string> => new Set(text.match(/\d+(?:[.,]\d+)*/g) ?? []);
 
@@ -60,12 +64,12 @@ export async function askAssistant(
 ): Promise<AssistantResult> {
   const unavailable = {
     ok: false,
-    reason: 'Your browser has no built-in language model. Everything else works without it.',
+    reason: 'No language model is ready. Everything else works without it.',
   } as const;
   if (!assistant) return unavailable;
   try {
     if (!(await assistant.isAvailable())) return unavailable;
-    const answer = (await assistant.complete(ASSISTANT_TASKS[task], input.slice(0, 12_000), signal)).trim();
+    const answer = (await assistant.complete(task, input.slice(0, MAX_INPUT), signal)).trim();
     const text = answer.replace(/^```\w*\n?|\n?```$/g, '').trim();
     if (!text) return { ok: false, reason: 'The language model gave no answer. Your text is unchanged.' };
     const added = REWRITES.includes(task) ? inventions(input, text) : [];
@@ -76,8 +80,9 @@ export async function askAssistant(
       };
     }
     return { ok: true, text };
-  } catch {
-    return { ok: false, reason: 'The language model did not answer. Your text is unchanged.' };
+  } catch (error) {
+    const why = error instanceof AssistantError ? error.message : 'The language model did not answer.';
+    return { ok: false, reason: `${why} Your text is unchanged.` };
   }
 }
 
@@ -105,14 +110,48 @@ export class BrowserAssistant implements TextAssistant {
     return (await this.api?.availability().catch(() => 'unavailable')) === 'available';
   }
 
-  async complete(instructions: string, input: string, signal?: AbortSignal): Promise<string> {
+  async complete(task: AssistantTask, input: string, signal?: AbortSignal): Promise<string> {
     if (!this.api) throw new Error('No built-in language model');
     const options = signal ? { signal } : {};
-    const session = await this.api.create({ initialPrompts: [{ role: 'system', content: instructions }], ...options });
+    const session = await this.api.create({
+      initialPrompts: [{ role: 'system', content: ASSISTANT_TASKS[task] }],
+      ...options,
+    });
     try {
       return await session.prompt(input, options);
     } finally {
       session.destroy?.();
     }
+  }
+}
+
+/** The language model on the app's server (server/assistant.ts). */
+export class ServerAssistant implements TextAssistant {
+  readonly name = 'Language model on the server';
+  readonly privacy =
+    'The text you ask about is sent to this app\u2019s server and from there to Anthropic, which runs the model. The server does not store it.';
+
+  constructor(
+    private readonly server: string,
+    private readonly accessCode: () => string,
+    private readonly fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
+  ) {}
+
+  async isAvailable(): Promise<boolean> {
+    return this.accessCode() !== '';
+  }
+
+  async complete(task: AssistantTask, input: string, signal?: AbortSignal): Promise<string> {
+    const timeout = AbortSignal.timeout(90_000);
+    const response = await this.fetchImpl(`${new URL('api/assistant', this.server)}`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'Content-Type': 'application/json', 'X-Access-Code': this.accessCode() },
+      body: JSON.stringify({ task, input }),
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+    });
+    const answer = (await response.json().catch(() => ({}))) as { text?: unknown; error?: unknown };
+    if (response.ok && typeof answer.text === 'string') return answer.text;
+    throw new AssistantError(typeof answer.error === 'string' ? answer.error : 'The server did not answer.');
   }
 }

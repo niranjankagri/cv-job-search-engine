@@ -5,11 +5,12 @@ import type { HttpClient } from '../../jobs/http';
 import { buildQuery } from '../../jobs/query-builder';
 import { retryingClient } from '../../jobs/retry';
 import { search, searchVerdict, type SearchResult, type SourceOutcome } from '../../jobs/search-service';
-import { createSources } from '../../jobs/source-factory';
-import { CompanyBoardSource, parseCompanyBoard } from '../../jobs/sources/company-boards';
-import type { JobSource } from '../../jobs/sources/source';
+import { searchPlaces } from '../../jobs/web-search';
+import { createSources, isAvailable } from '../../jobs/source-factory';
+import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../jobs/sources/company-boards';
+import type { JobSource, SearchQuery } from '../../jobs/sources/source';
 import type { Scorer } from '../../match/scorer';
-import type { BoardId, CompanyBoard } from '../../model/types';
+import type { BoardId, CompanyBoard, Profile } from '../../model/types';
 import { DEFAULT_FILTERS, type Filters } from '../filters';
 import type { SeenJobs } from '../storage';
 import { keep, newId, type ActionContext } from './context';
@@ -77,12 +78,17 @@ export class SearchActions {
     return [...createSources(sources), ...companies.map((company) => new CompanyBoardSource(company))];
   }
 
+  private query(profile: Profile): SearchQuery {
+    return { ...buildQuery(profile), places: searchPlaces(profile) };
+  }
+
   /** `fresh`: ask every board again, also those that answered a short while ago. */
   async findJobs({ fresh = false } = {}): Promise<void> {
     const { store, storage, now } = this.context;
     const { profile, jobs: before } = store.get();
     if (!profile) return;
-    const sources = this.chosenSources();
+    const { server } = store.get();
+    const sources = this.chosenSources().filter((source) => isAvailable(source.info, server));
     if (sources.length === 0) {
       this.context.fail('Choose at least one job board.');
       return;
@@ -112,7 +118,7 @@ export class SearchActions {
       });
       this.rescore();
     };
-    const result = await search(sources, buildQuery(profile), this.http, show, {
+    const result = await search(sources, this.query(profile), this.http, show, {
       now,
       answerInfo: (url) => this.answers.get(url),
       signal: abort.signal,
@@ -169,7 +175,7 @@ export class SearchActions {
       () => now().getTime(),
       { onAnswer: (url, info) => this.answers.set(url, info) },
     );
-    const result = await search(this.chosenSources(), buildQuery(profile), kept, undefined, {
+    const result = await search(this.chosenSources(), this.query(profile), kept, undefined, {
       now,
       answerInfo: (url) => this.answers.get(url),
     });
@@ -201,7 +207,14 @@ export class SearchActions {
     const board = parseCompanyBoard(address);
     if (!board) {
       this.context.fail(
-        'That address is not on Greenhouse, Ashby, Lever or Recruitee. Other career pages do not let this page search them.',
+        'That address is not on Greenhouse, Ashby, Lever, Recruitee, Workable, SmartRecruiters or Workday. Other career pages cannot be searched.',
+      );
+      return false;
+    }
+    const platform = COMPANY_PLATFORMS[board.platform];
+    if (!isAvailable(platform, this.context.store.get().server)) {
+      this.context.fail(
+        `${platform.name} pages can only be searched through the app\u2019s server, which is not connected.`,
       );
       return false;
     }

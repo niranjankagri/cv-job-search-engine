@@ -6,12 +6,13 @@ import type { Controller } from '../../app/controller';
 import type { AppState } from '../../app/store';
 import { readDetails, type ConfidenceField } from '../../cv/cv-details';
 import { companyKey, companyName, KNOWN_COMPANIES } from '../../jobs/company-catalog';
-import { SOURCE_INFO } from '../../jobs/source-factory';
+import { isAvailable, SOURCE_INFO } from '../../jobs/source-factory';
 import { cityMatcher, countryCodeOf, languageMatcher, skillMatcher } from '../../knowledge';
 import { CEFR, levelIn, type LanguageLevel } from '../../knowledge/languages';
 import { countryByCode } from '../../knowledge/places';
 import { LEVELS, type Level } from '../../knowledge/titles';
 import { EMPLOYMENT_TYPES } from '../../match/employment';
+import { COMPANY_PLATFORMS } from '../../jobs/sources/company-boards';
 import type { CompanyBoard, Profile, ProfileLanguage, ProfileSkill, WorkPreference } from '../../model/types';
 import { chipList } from '../components/chip-list';
 import { confirmDialog, promptDialog } from '../components/dialog';
@@ -158,7 +159,11 @@ function namedProfiles(controller: Controller, { profiles }: AppState): HTMLElem
 function companies(controller: Controller, chosen: readonly CompanyBoard[]): HTMLElement {
   const keys = new Set(chosen.map(companyKey));
   const own = chosen.filter((c) => !KNOWN_COMPANIES.some((known) => companyKey(known) === companyKey(c)));
-  const all: CompanyBoard[] = [...KNOWN_COMPANIES.map(({ platform, company }) => ({ platform, company })), ...own];
+  const { server } = controller.store.get();
+  const all: CompanyBoard[] = [
+    ...KNOWN_COMPANIES.map(({ platform, company }) => ({ platform, company })),
+    ...own,
+  ].filter(({ platform }) => isAvailable(COMPANY_PLATFORMS[platform], server));
   const address = h('input', { id: 'company-address', type: 'url', placeholder: 'https://jobs.lever.co/company' });
   return h(
     'details',
@@ -195,7 +200,7 @@ export const profileView: ViewFactory = ({ controller, now }) => {
   const state = controller.store.get();
   const { profile, cvText } = state;
   const handled = (s: AppState, before: AppState) =>
-    !changed(s, before, 'profile', 'sources', 'companies', 'profiles', 'cvText');
+    !changed(s, before, 'profile', 'sources', 'companies', 'profiles', 'cvText', 'server', 'serverWaking');
   if (!profile) return { element: h('section', { class: 'step' }), update: handled };
 
   const update = (change: Partial<Profile>) => controller.updateProfile({ ...profile, ...change });
@@ -480,11 +485,14 @@ export const profileView: ViewFactory = ({ controller, now }) => {
       'fieldset',
       { class: 'boards' },
       h('legend', {}, 'Job boards to search'),
-      SOURCE_INFO.map((info) =>
+      SOURCE_INFO.filter((info) => isAvailable(info, state.server)).map((info) =>
         checkbox(`source-${info.id}`, `${info.name}: ${info.description}`, state.sources.includes(info.id), (on) =>
           controller.setSources(on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id)),
         ),
       ),
+      state.serverWaking
+        ? h('p', { class: 'hint', role: 'status' }, 'More boards appear when the server is awake (up to a minute).')
+        : null,
     ),
     companies(controller, state.companies),
     cvText ? cvDetails(controller, cvText, now()) : null,

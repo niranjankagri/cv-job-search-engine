@@ -14,6 +14,8 @@ export interface Settings {
   readonly compactCards: boolean;
   /** Offer wording from the browser's own language model, where it has one. */
   readonly useAssistant: boolean;
+  /** Offer wording from the language model on the app's server. The text in question is then sent there. */
+  readonly useServerAssistant: boolean;
   readonly weights: Weights;
 }
 
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showLogos: true,
   compactCards: false,
   useAssistant: false,
+  useServerAssistant: false,
   weights: DEFAULT_WEIGHTS,
 };
 
@@ -33,8 +36,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Stored or imported settings, each value checked on its own; anything odd falls back to its default. */
 export function readSettings(value: unknown): Settings {
   if (!isObject(value)) return DEFAULT_SETTINGS;
-  const flag = (key: 'remember' | 'keepDocuments' | 'showLogos' | 'compactCards' | 'useAssistant') =>
-    typeof value[key] === 'boolean' ? value[key] : DEFAULT_SETTINGS[key];
+  type Flag = 'remember' | 'keepDocuments' | 'showLogos' | 'compactCards' | 'useAssistant' | 'useServerAssistant';
+  const flag = (key: Flag) => (typeof value[key] === 'boolean' ? value[key] : DEFAULT_SETTINGS[key]);
   const stored = isObject(value.weights) ? value.weights : {};
   const weights = Object.fromEntries(
     Object.entries(DEFAULT_WEIGHTS).map(([name, normal]) => {
@@ -49,6 +52,7 @@ export function readSettings(value: unknown): Settings {
     showLogos: flag('showLogos'),
     compactCards: flag('compactCards'),
     useAssistant: flag('useAssistant'),
+    useServerAssistant: flag('useServerAssistant'),
     weights,
   };
 }

@@ -21,7 +21,7 @@ const KIND = { cv: 'CV', resume: 'Resume', letter: 'Cover letter' } as const;
 
 export const settingsView: ViewFactory = ({ controller, now }) => {
   const state = controller.store.get();
-  const { settings, documents, assistantReady } = state;
+  const { settings, documents, assistantReady, server, accessCode } = state;
   const set = controller.data.setSettings.bind(controller.data);
   const total = Object.values(settings.weights).reduce((sum, weight) => sum + weight, 0) || 1;
 
@@ -110,7 +110,7 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
         h(
           'li',
           {},
-          'Your CV is read in this browser. Its text, your name and your contact details are never sent anywhere.',
+          'Your CV is read in this browser. Its text, your name and your contact details are not sent anywhere, unless you switch on the language model on the server below and ask it about a text that holds them.',
         ),
         h(
           'li',
@@ -160,19 +160,51 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       h(
         'p',
         { class: 'hint' },
-        'Optional, and everything works without it. Only the model built into some browsers is used; it runs on this computer, so nothing is sent anywhere.',
+        'Optional, and everything works without it. The model built into some browsers runs on this computer, so nothing is sent anywhere.',
       ),
       checkbox('assistant', "Use the browser's own language model", settings.useAssistant, (useAssistant) => {
         set({ useAssistant });
         void controller.checkAssistant();
       }),
-      settings.useAssistant
+      server?.assistant && controller.serverAssistant
+        ? h(
+            'div',
+            { 'data-testid': 'server-assistant' },
+            checkbox(
+              'server-assistant',
+              `Use the language model on the server: ${server.assistant}`,
+              settings.useServerAssistant,
+              (useServerAssistant) => {
+                set({ useServerAssistant });
+                void controller.checkAssistant();
+              },
+            ),
+            h('p', { class: 'hint' }, controller.serverAssistant.privacy),
+            settings.useServerAssistant
+              ? h(
+                  'label',
+                  { class: 'field', for: 'access-code' },
+                  'Access code (from the owner of this server; stored in this browser, not in backups)',
+                  h('input', {
+                    id: 'access-code',
+                    type: 'password',
+                    autocomplete: 'off',
+                    value: accessCode,
+                    onchange: (e: Event) => controller.setAccessCode((e.target as HTMLInputElement).value),
+                  }),
+                )
+              : null,
+          )
+        : null,
+      settings.useAssistant || settings.useServerAssistant
         ? h(
             'p',
             { role: 'status', 'data-testid': 'assistant-state' },
             assistantReady
               ? 'Ready. Look for its buttons next to your texts.'
-              : 'This browser has no model that is ready. The app goes on without it.',
+              : settings.useServerAssistant && server?.assistant
+                ? 'Enter the access code to use it.'
+                : 'This browser has no model that is ready. The app goes on without it.',
           )
         : null,
     ),
@@ -233,5 +265,8 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       ),
     ),
   );
-  return { element, update: (next, before) => !changed(next, before, 'settings', 'documents', 'assistantReady') };
+  return {
+    element,
+    update: (next, before) => !changed(next, before, 'settings', 'documents', 'assistantReady', 'server', 'accessCode'),
+  };
 };

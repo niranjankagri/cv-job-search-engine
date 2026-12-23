@@ -48,13 +48,13 @@ describe('optional language model', () => {
     };
     const assistant = new BrowserAssistant(api);
     expect(await assistant.isAvailable()).toBe(true);
-    expect(await assistant.complete('Do', 'text')).toBe('>text');
+    expect(await assistant.complete('analyse-job', 'text')).toBe('>text');
     expect(destroy).toHaveBeenCalled();
     // Would first download gigabytes: not without the user asking for it.
     api.availability.mockResolvedValue('downloadable');
     expect(await assistant.isAvailable()).toBe(false);
     const none = new BrowserAssistant(undefined);
     expect(await none.isAvailable()).toBe(false);
-    await expect(none.complete('Do', 'text')).rejects.toThrow('No built-in language model');
+    await expect(none.complete('analyse-job', 'text')).rejects.toThrow('No built-in language model');
   });
 });

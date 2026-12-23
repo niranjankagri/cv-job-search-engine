@@ -140,6 +140,11 @@ const SLOTS = {
   },
   dismissed: { read: listOf((v): v is string => typeof v === 'string'), empty: [] as string[] },
   seen: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as SeenJobs },
+  /** For the server's language model. Never part of a backup. */
+  accessCode: {
+    read: ((v) => (typeof v === 'string' ? v.slice(0, 200) : undefined)) as Reader<string>,
+    empty: '' as string,
+  },
   interview: { read: recordOf(isNotes), empty: {} as Readonly<Record<string, InterviewNotes>> },
   /** When the last search ran; undefined before the first one. */
   searchedAt: {

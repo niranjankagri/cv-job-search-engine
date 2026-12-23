@@ -462,6 +462,75 @@ describe('optional language model', () => {
   });
 });
 
+describe('with a server', () => {
+  const asked: string[] = [];
+  const http: HttpClient = async (url) => {
+    asked.push(url);
+    return fixtureForUrl(url);
+  };
+  const askedHosts = () => new Set(asked.splice(0).map((url) => new URL(url).host));
+
+  it('asks the extra boards only when the server is there, and Adzuna only with a key', async () => {
+    const { controller } = await searched(new Browser(), { http });
+    expect(askedHosts()).not.toContain('himalayas.app');
+    const connected = async (adzuna: boolean) => {
+      const next = new Browser().visit({ http, connectServer: async () => ({ adzuna }) });
+      await next.connectServer();
+      await next.readSample('software-tester');
+      await next.findJobs();
+      return askedHosts();
+    };
+    const without = await connected(false);
+    expect(without).toContain('himalayas.app');
+    expect(without).not.toContain('api.adzuna.com');
+    expect(await connected(true)).toContain('api.adzuna.com');
+    expect(controller.store.get().server).toBeUndefined();
+  });
+
+  it('goes on without a server that does not answer', async () => {
+    const controller = new Browser().visit({ connectServer: () => Promise.reject(new Error('asleep')) });
+    const waiting = controller.connectServer();
+    expect(controller.store.get().serverWaking).toBe(true);
+    await waiting;
+    expect(controller.store.get().serverWaking).toBe(false);
+    expect(controller.store.get().server).toBeUndefined();
+  });
+
+  it('adds a Workday company only when it can be searched', async () => {
+    const address = 'https://ledgerly.wd5.myworkdayjobs.com/careers';
+    const alone = new Browser().visit();
+    expect(alone.search.addCompany(address)).toBe(false);
+    expect(alone.store.get().status.message).toContain('server');
+    const served = new Browser().visit({ connectServer: async () => ({ adzuna: false }) });
+    await served.connectServer();
+    expect(served.search.addCompany(address)).toBe(true);
+  });
+
+  it('its language model has its own switch; the access code is kept, but not in a backup', async () => {
+    const serverModel: TextAssistant = {
+      name: 's',
+      privacy: '',
+      isAvailable: async () => true,
+      complete: vi.fn(async () => 'From the server'),
+    };
+    const browser = new Browser();
+    const deps = { serverAssistant: serverModel, connectServer: async () => ({ adzuna: false, assistant: 'Claude' }) };
+    const controller = browser.visit(deps);
+    await controller.connectServer();
+    controller.data.setSettings({ useAssistant: true });
+    expect(await controller.ask('analyse-job', 'x')).toMatchObject({ ok: false });
+    expect(serverModel.complete).not.toHaveBeenCalled();
+    controller.data.setSettings({ useServerAssistant: true });
+    controller.setAccessCode(' my-code ');
+    expect(await controller.ask('analyse-job', 'x')).toEqual({ ok: true, text: 'From the server' });
+    expect(controller.data.exportBackup()).not.toContain('my-code');
+    expect(browser.visit(deps).store.get().accessCode).toBe('my-code');
+    controller.forgetEverything();
+    expect(browser.stored()).not.toContain('my-code');
+    expect(controller.store.get()).toMatchObject({ accessCode: '', server: { assistant: 'Claude' } });
+  });
+});
+
 describe('speed', () => {
   it('ranks and filters 1,500 jobs quickly enough to do it on every change', async () => {
     const { controller, state } = await searched();
