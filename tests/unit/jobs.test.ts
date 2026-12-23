@@ -54,7 +54,7 @@ describe('job board adapters', () => {
     }
   });
 
-  it('Remotive: dates without a time zone are UTC; one request whatever the terms', () => {
+  it('reads Remotive: dates without a time zone are UTC; one request whatever the terms', () => {
     const source = createSource('remotive');
     expect(source.urls({ terms: ['a', 'b', 'c'] })).toEqual(['https://remotive.com/api/remote-jobs']);
     const [job] = source.parse(apiFixture('remotive'));
@@ -62,7 +62,7 @@ describe('job board adapters', () => {
     expect(job?.tags).toContain('QA');
   });
 
-  it('Jobicy: one request per search term (max 3), salary text, decoded industry, level as tag', () => {
+  it('reads Jobicy: one request per search term (max 3), salary text, decoded industry, level as tag', () => {
     const source = createSource('jobicy');
     expect(source.urls({ terms: ['QA Engineer', 'Java', 'SQL', 'more'] })).toEqual([
       'https://jobicy.com/api/jobs?count=50&tag=QA%20Engineer',
@@ -75,7 +75,7 @@ describe('job board adapters', () => {
     expect(job?.location).toBe('India');
   });
 
-  it('Remote OK: skips the legal notice, salary only when given', () => {
+  it('reads Remote OK: skips the legal notice, salary only when given', () => {
     const jobs = createSource('remoteok').parse(apiFixture('remoteok'));
     expect(jobs.map((j) => j.title)).toEqual([
       'Test Automation Engineer (Cypress)',
@@ -86,7 +86,7 @@ describe('job board adapters', () => {
     expect(jobs[1]?.salary).toBeUndefined();
   });
 
-  it('Arbeitnow: on-site flag, Germany hint, two pages', () => {
+  it('reads Arbeitnow: on-site flag, Germany hint, two pages', () => {
     const source = createSource('arbeitnow');
     expect(source.urls({ terms: [] })).toHaveLength(2);
     const [first] = source.parse(apiFixture('arbeitnow'));
@@ -94,7 +94,7 @@ describe('job board adapters', () => {
     expect(first?.description).toContain('Wir suchen einen Digital Marketing Manager für unser Team');
   });
 
-  it('RemoteJobs.org: search phrases, salary, job type; no location is not "Worldwide"; hybrid is not remote', () => {
+  it('reads RemoteJobs.org: search phrases, salary, job type; no location is not "Worldwide"; hybrid is not remote', () => {
     const source = createSource('remotejobs');
     expect(source.urls({ terms: ['QA Engineer', 'Java', 'SQL', 'more'] })).toHaveLength(3);
     expect(source.urls({ terms: ['QA & Test'] })[0]).toContain('q=QA%20%26%20Test');
@@ -119,7 +119,7 @@ describe('job board adapters', () => {
     expect(source.parse(furniture)[0]?.location).toBe('Remote');
   });
 
-  it('Arbeitnow UK: its own site, ids and country', () => {
+  it('reads Arbeitnow UK: its own site, ids and country', () => {
     const source = createSource('arbeitnow-uk');
     expect(source.urls({ terms: [] })[0]).toBe('https://www.arbeitnow.co.uk/api/job-board-api?page=1');
     expect(source.parse(apiFixture('arbeitnow-uk'))[0]).toMatchObject({
@@ -129,7 +129,7 @@ describe('job board adapters', () => {
     });
   });
 
-  it('Platsbanken: Swedish country names in English, remote only when the ad says so', () => {
+  it('reads Platsbanken: Swedish country names in English, remote only when the ad says so', () => {
     const jobs = createSource('platsbanken').parse(apiFixture('platsbanken'));
     expect(jobs.map((j) => [j.location, j.remote])).toEqual([
       ['Göteborg, Sweden', false],

@@ -72,7 +72,7 @@ describe('moving abroad', () => {
     ).toBeUndefined();
   });
 
-  it('English only: a posting that needs German is out', () => {
+  it('only English wanted: a posting that needs German is out', () => {
     expect(issue(inBerlin('Fluent German is required.'), mover(), 'language')?.kind).toBe('blocks');
     expect(issue(inBerlin('Fluent German is required.'), mover({ englishOnly: false }), 'language')).toBeUndefined();
   });

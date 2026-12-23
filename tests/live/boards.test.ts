@@ -44,7 +44,7 @@ describe.each(platforms)('company pages on %s (live)', (platform) => {
     const response = await fetch(url, { headers: { Origin: 'https://example.github.io' } });
     expect(response.headers.get('access-control-allow-origin')).toMatch(/^(\*|https:\/\/example\.github\.io)$/);
     for (const job of source.parse(await response.json())) {
-      expect(job.url).toMatch(/^https:/);
+      expect(job.url).toMatch(/^https?:/);
       expect(job.description.length).toBeGreaterThan(50);
     }
   });

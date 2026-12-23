@@ -198,7 +198,7 @@ describe('career pages of companies', () => {
   const parse = (platform: 'greenhouse' | 'ashby' | 'lever' | 'recruitee', company: string) =>
     new CompanyBoardSource({ platform, company }).parse(apiFixture(platform));
 
-  it('Greenhouse: escaped HTML, deadline, remote from the location; a job without title is skipped', () => {
+  it('reads Greenhouse: escaped HTML, deadline, remote from the location; a job without title is skipped', () => {
     expect(parse('greenhouse', 'nimbuslabs')).toEqual([
       expect.objectContaining({
         id: 'greenhouse:nimbuslabs:101',
@@ -211,7 +211,7 @@ describe('career pages of companies', () => {
     ]);
   });
 
-  it('Ashby: hybrid is not remote even when "isRemote" is set', () => {
+  it('reads Ashby: hybrid is not remote even when "isRemote" is set', () => {
     expect(parse('ashby', 'bright-desk')[0]).toMatchObject({
       company: 'Bright Desk',
       remote: false,
@@ -221,7 +221,7 @@ describe('career pages of companies', () => {
     });
   });
 
-  it('Lever: requirements are part of the text, salary and country are read', () => {
+  it('reads Lever: requirements are part of the text, salary and country are read', () => {
     const [job] = parse('lever', 'millstone');
     expect(job).toMatchObject({
       arrangement: 'onsite',
@@ -232,7 +232,7 @@ describe('career pages of companies', () => {
     expect(job?.description).toMatch(/Requirements:\n• Excel\n• German B2/);
   });
 
-  it('Recruitee: requirements, date and salary', () => {
+  it('reads Recruitee: requirements, date and salary', () => {
     const [job] = parse('recruitee', 'clinicnoord');
     expect(job).toMatchObject({ salary: '3,000-3,800 EUR per month', postedAt: '2026-12-15T08:00:00.000Z' });
     expect(job?.description).toContain('BIG registration');

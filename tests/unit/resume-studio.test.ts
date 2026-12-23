@@ -80,7 +80,7 @@ describe('templates', () => {
 });
 
 describe('PDF', () => {
-  it('A4, selectable, with page breaks that keep a heading with its text', async () => {
+  it('is A4, selectable, with page breaks that keep a heading with its text', async () => {
     const long: Resume = {
       ...original,
       sections: Array.from({ length: 14 }, (_, i) => ({
