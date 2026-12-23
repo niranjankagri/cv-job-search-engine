@@ -59,11 +59,13 @@ export function htmlToText(html: string): string {
     .replace(/<li[^>]*>/gi, '\n• ')
     .replace(/<\/(p|div|ul|ol|h[1-6]|tr|section|article)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
-  return decodeEntities(text)
-    .replace(/[ \t\u00A0]+/g, ' ')
-    // The space that replaced a tag: "<b>Playwright</b>.", but not in "with .NET".
-    .replace(/ ([.,;:!?)])(?=\s|$)/g, '$1')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return (
+    decodeEntities(text)
+      .replace(/[ \t\u00A0]+/g, ' ')
+      // The space that replaced a tag: "<b>Playwright</b>.", but not in "with .NET".
+      .replace(/ ([.,;:!?)])(?=\s|$)/g, '$1')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  );
 }
