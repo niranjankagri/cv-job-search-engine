@@ -162,7 +162,7 @@ checks that the published page is the new build. `dist/` uses relative paths, so
 | Suite | Count | What |
 |---|---:|---|
 | Unit, integration, regression (Vitest) | 420 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 1,500 jobs |
-| End-to-end (Playwright) | 90 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
+| End-to-end (Playwright) | 91 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
 | Live contract | 20 | each real board and company system still answers, allows browser calls and can be read |
 
 The end-to-end tests answer the boards from `tests/fixtures/api` and fix the clock, so they need no internet and give the
