@@ -43,6 +43,8 @@ export interface Table<T> {
   all(): Promise<T[]>;
   set(key: string, value: T): Promise<void>;
   remove(key: string): Promise<void>;
+  /** Removes the values that `test` picks. */
+  removeWhere(test: (value: T) => boolean): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -68,6 +70,18 @@ export class DatabaseTable<T> implements Table<T> {
   async remove(key: string): Promise<void> {
     await done(this.store('readwrite').delete(key));
   }
+  async removeWhere(test: (value: T) => boolean): Promise<void> {
+    const request = this.store('readwrite').openCursor();
+    await new Promise<void>((resolve, reject) => {
+      request.onerror = () => reject(request.error ?? new Error('The browser database failed'));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return resolve();
+        if (test(cursor.value as T)) cursor.delete();
+        cursor.continue();
+      };
+    });
+  }
   async clear(): Promise<void> {
     await done(this.store('readwrite').clear());
   }
@@ -87,6 +101,9 @@ export class MemoryTable<T> implements Table<T> {
   }
   async remove(key: string): Promise<void> {
     this.map.delete(key);
+  }
+  async removeWhere(test: (value: T) => boolean): Promise<void> {
+    for (const [key, value] of this.map) if (test(value)) this.map.delete(key);
   }
   async clear(): Promise<void> {
     this.map.clear();

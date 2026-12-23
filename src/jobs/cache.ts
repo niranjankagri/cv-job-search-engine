@@ -7,6 +7,7 @@
  * IndexedDB (storage/indexed-db.ts), which holds far more than the 5 MB of localStorage; a full storage only means
  * asking again after a reload, never a failed search.
  */
+import type { Table } from '../storage/indexed-db';
 import type { HttpClient } from './http';
 
 /** The part of the Web Storage API the app needs; tests pass an in-memory version. */
@@ -45,6 +46,20 @@ export const keyValueCache = (store: KeyValueStore): ResponseCache => ({
   set: async (url, entry) => store.setItem(PREFIX + url, JSON.stringify(entry)),
   clear: async () => clearCache(store),
 });
+
+/** Answers older than this are not even worth showing as "from an earlier visit". */
+const MAX_AGE = 7 * 86_400_000;
+
+/** Responses in the browser's database, which has room for them; old ones are swept out at the start. */
+export function tableCache(table: Table<CacheEntry>, now: () => number = Date.now): ResponseCache {
+  void table.removeWhere((entry) => !(now() - entry.savedAt < MAX_AGE)).catch(() => undefined);
+  return {
+    get: (url) => table.get(url),
+    // A full disk costs a cached answer, not the search.
+    set: (url, entry) => table.set(url, entry).catch(() => undefined),
+    clear: () => table.clear(),
+  };
+}
 
 /** Where an answer came from, for the page: "from 14:05" or "just now". */
 export interface AnswerInfo {

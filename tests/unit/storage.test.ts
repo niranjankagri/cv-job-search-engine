@@ -5,7 +5,7 @@ import { DocumentStore, isDocument, type StoredDocument } from '../../src/app/do
 import { DEFAULT_FILTERS, readFilters } from '../../src/app/filters';
 import { DEFAULT_SETTINGS, readSettings } from '../../src/app/settings';
 import { AppStorage } from '../../src/app/storage';
-import { MemoryStore } from '../../src/jobs/cache';
+import { MemoryStore, tableCache, type CacheEntry } from '../../src/jobs/cache';
 import { DatabaseTable, MemoryTable, openDatabase } from '../../src/storage/indexed-db';
 import { anApplication, applicationsOf } from '../builders/application-builder';
 import { aJob, TODAY } from '../builders/job-builder';
@@ -75,7 +75,7 @@ describe('stored data', () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
-  it('"do not remember me" removes everything but the settings, and stores nothing new', () => {
+  it('the choice "do not remember me" removes everything but the settings, and stores nothing new', () => {
     const store = new MemoryStore();
     const storage = new AppStorage(store);
     storage.save('profile', aProfile().build());
@@ -128,6 +128,30 @@ describe('browser database', () => {
       },
     } as unknown as IDBFactory;
     expect(await openDatabase(broken)).toBeUndefined();
+  });
+});
+
+describe('cached board answers', () => {
+  it('are kept in the database; those of last week are swept out', async () => {
+    const now = TODAY.getTime();
+    for (const table of [
+      new MemoryTable<CacheEntry>(),
+      new DatabaseTable<CacheEntry>((await openDatabase()) as IDBDatabase, 'responses'),
+    ]) {
+      await table.set('old', { savedAt: now - 8 * 86_400_000, body: 1 });
+      await table.set('new', { savedAt: now - 1000, body: 2 });
+      const cache = tableCache(table, () => now);
+      await vi.waitFor(async () => expect(await cache.get('old')).toBeUndefined());
+      expect(await cache.get('new')).toEqual({ savedAt: now - 1000, body: 2 });
+      await cache.clear();
+      expect(await table.all()).toEqual([]);
+    }
+  });
+
+  it('a full disk costs a cached answer, not the search', async () => {
+    const table = new MemoryTable<CacheEntry>();
+    table.set = () => Promise.reject(new Error('QuotaExceededError'));
+    await expect(tableCache(table).set('x', { savedAt: 1, body: 1 })).resolves.toBeUndefined();
   });
 });
 

@@ -402,7 +402,7 @@ describe('settings and data', () => {
     expect(other.store.get().cvText).toContain('Alex Morgan');
   });
 
-  it('"do not remember" leaves nothing about the person behind; switching it on again stores everything', async () => {
+  it('the choice "do not remember" leaves nothing about the person behind; switching it on again stores everything', async () => {
     const { browser, controller, state } = await searched();
     controller.toggleSaved(state().results[0]!.job);
     controller.data.setSettings({ remember: false });
