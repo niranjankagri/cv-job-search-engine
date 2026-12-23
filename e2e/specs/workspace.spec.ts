@@ -196,6 +196,21 @@ test.describe('settings', () => {
   });
 });
 
+test('data of version 1 is taken over, and its cached answers make room', async ({ cv, profile, app, page }) => {
+  await cv.useSample('nurse');
+  await page.evaluate(() => {
+    localStorage.setItem('cvjse:v1:profile', localStorage.getItem('cvjse:v2:profile')!);
+    localStorage.removeItem('cvjse:v2:profile');
+    localStorage.setItem('cvjse:cache:https://remotive.com/api', '{}');
+  });
+  await page.reload();
+  await app.open('My Profile');
+  expect(await profile.chipTexts('titles')).toContain('Registered Nurse');
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  expect(keys).toContain('cvjse:v2:profile');
+  expect(keys.filter((key) => key.startsWith('cvjse:cache:') || key.startsWith('cvjse:v1:'))).toEqual([]);
+});
+
 test('personal details never leave the page, whatever is done @mobile @browsers', async ({
   cv,
   profile,

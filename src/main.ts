@@ -6,7 +6,7 @@ import { BrowserAssistant } from './ai/assistant';
 import { Controller } from './app/controller';
 import type { StoredDocument } from './app/documents';
 import { AppStorage, browserStore } from './app/storage';
-import { tableCache, type CacheEntry } from './jobs/cache';
+import { clearCache, tableCache, type CacheEntry } from './jobs/cache';
 import { fetchJson } from './jobs/http';
 import { DatabaseTable, openDatabase } from './storage/indexed-db';
 import { startApp } from './ui/app';
@@ -15,8 +15,11 @@ import './styles/index.css';
 
 async function start(root: HTMLElement): Promise<void> {
   const database = await openDatabase();
+  const store = browserStore();
+  // Version 1 kept the boards' answers here, where they could crowd out the user's own data.
+  if (database) clearCache(store);
   const controller = new Controller({
-    storage: new AppStorage(browserStore()),
+    storage: new AppStorage(store),
     http: fetchJson(),
     ...(database
       ? {
