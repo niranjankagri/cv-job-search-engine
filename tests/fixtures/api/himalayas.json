@@ -1,0 +1,63 @@
+{
+  "totalCount": 2,
+  "jobs": [
+    {
+      "title": "QA Engineer &amp; Release Lead",
+      "excerpt": "Short.",
+      "companyName": "Peak Ledger",
+      "companySlug": "peak-ledger",
+      "companyLogo": "https://cdn-images.himalayas.app/peak",
+      "employmentType": "Full Time",
+      "minSalary": 50000,
+      "maxSalary": 65000,
+      "salaryPeriod": "annual",
+      "currency": "EUR",
+      "locationRestrictions": [
+        "Germany",
+        "India"
+      ],
+      "categories": [
+        "QA-Engineer",
+        "Test-Automation"
+      ],
+      "description": "<p>Requirements:</p><ul><li>Playwright and TypeScript</li><li>API testing with Postman</li></ul>",
+      "pubDate": 1797840000,
+      "expiryDate": 1800432000,
+      "applicationLink": "https://himalayas.app/companies/peak-ledger/jobs/qa-engineer?utm_source=api",
+      "guid": "https://himalayas.app/companies/peak-ledger/jobs/qa-engineer"
+    },
+    {
+      "title": "Support Agent",
+      "excerpt": "Answer customers by mail and chat.",
+      "companyName": "Tern",
+      "employmentType": "Contractor",
+      "minSalary": 15,
+      "maxSalary": 20,
+      "salaryPeriod": "hourly",
+      "currency": "USD",
+      "locationRestrictions": [],
+      "categories": [],
+      "description": "",
+      "pubDate": 1797753600,
+      "expiryDate": 1800432000,
+      "applicationLink": "https://himalayas.app/companies/tern/jobs/support-agent?utm_source=api",
+      "guid": "https://himalayas.app/companies/tern/jobs/support-agent"
+    },
+    {
+      "title": "Nurse Educator",
+      "companyName": "Calm Clinic",
+      "employmentType": "Part Time",
+      "locationRestrictions": [
+        "United States"
+      ],
+      "categories": [
+        "Nursing"
+      ],
+      "description": "<p>Teach nurses online.</p>",
+      "pubDate": 1797667200,
+      "expiryDate": 1800432000,
+      "applicationLink": "https://himalayas.app/companies/calm-clinic/jobs/nurse-educator?utm_source=api",
+      "guid": "https://himalayas.app/companies/calm-clinic/jobs/nurse-educator"
+    }
+  ]
+}

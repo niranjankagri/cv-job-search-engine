@@ -1,0 +1,36 @@
+{
+  "jobs": [
+    {
+      "id": "1c74a91b",
+      "title": "Senior QA Engineer",
+      "jobDescription": "<p>Own the test strategy. Playwright, TypeScript.</p>",
+      "location": "Germany - Remote",
+      "additionalLocations": [
+        "Austria - Remote"
+      ],
+      "startDate": "2026-12-15",
+      "endDate": "2027-01-31",
+      "timeType": "Full time",
+      "jobReqId": "R1001",
+      "jobRequisitionLocation": {
+        "descriptor": "Remote",
+        "country": {
+          "descriptor": "Germany",
+          "alpha2Code": "DE"
+        }
+      },
+      "externalUrl": "https://ledgerly.wd5.myworkdayjobs.com/careers/job/Germany---Remote/Senior-QA-Engineer_R1001"
+    },
+    {
+      "id": "2",
+      "title": "Clerk",
+      "jobDescription": "<p>Post and files.</p>",
+      "location": "Berlin",
+      "remoteType": "Hybrid",
+      "startDate": "2026-12-01",
+      "timeType": "Part time",
+      "jobReqId": "R1002",
+      "externalUrl": "https://ledgerly.wd5.myworkdayjobs.com/careers/job/Berlin/Clerk_R1002"
+    }
+  ]
+}

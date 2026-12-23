@@ -36,7 +36,9 @@ describe('html', () => {
 describe('job board adapters', () => {
   it.each(SOURCE_IDS)('%s turns its recorded response into jobs', (id) => {
     const source = createSource(id);
-    const jobs = source.parse(fixtureForUrl(source.urls({ terms: ['qa'] })[0] ?? ''));
+    const jobs = source.parse(
+      fixtureForUrl(source.urls({ terms: ['qa'], places: [{ countryCode: 'DE', remote: false }] })[0] ?? ''),
+    );
     expect(jobs.length).toBe(3);
     for (const job of jobs) {
       expect(job.id.startsWith(`${id}:`)).toBe(true);
@@ -138,6 +140,66 @@ describe('job board adapters', () => {
     ]);
   });
 
+  it('reads Himalayas: the countries it hires in, pay by year or hour, and its own link', () => {
+    const [qa, support] = createSource('himalayas').parse(apiFixture('himalayas'));
+    expect(qa).toMatchObject({
+      id: 'himalayas:peak-ledger/jobs/qa-engineer',
+      title: 'QA Engineer & Release Lead',
+      url: 'https://himalayas.app/companies/peak-ledger/jobs/qa-engineer?utm_source=api',
+      location: 'Germany, India',
+      salary: '50,000-65,000 EUR per year',
+      tags: ['QA Engineer', 'Test Automation'],
+      postedAt: '2026-12-21T08:00:00.000Z',
+    });
+    expect(support).toMatchObject({
+      location: 'Worldwide',
+      salary: '15-20 USD per hour',
+      description: 'Answer customers by mail and chat.',
+    });
+  });
+
+  it('reads Working Nomads', () => {
+    const [tester, editor] = createSource('workingnomads').parse(apiFixture('workingnomads'));
+    expect(tester).toMatchObject({
+      id: 'workingnomads:9000001',
+      company: 'Quiet Harbor',
+      tags: ['Development', 'playwright', 'java', 'ci'],
+      postedAt: '2026-12-20T15:00:00.000Z',
+    });
+    expect(editor?.location).toBe('Remote');
+  });
+
+  it('reads Adzuna: only salaries from the ad, never its estimates', () => {
+    const [qa, manager] = createSource('adzuna').parse(apiFixture('adzuna'));
+    expect(qa).toMatchObject({
+      title: 'QA Engineer (m/w/d)',
+      countryHint: 'DE',
+      salary: '55,000-65,000 EUR per year',
+      jobType: 'full time, permanent',
+      remote: false,
+    });
+    expect(manager).toMatchObject({ company: '', remote: true });
+    expect(manager?.salary).toBeUndefined();
+  });
+
+  it('asks Adzuna for the covered places only, and for the city unless the job is remote', () => {
+    const urls = createSource('adzuna').urls({
+      terms: ['QA Engineer', 'Tester', 'Java'],
+      places: [
+        { countryCode: 'DE', city: 'Berlin', remote: false },
+        { countryCode: 'SE', remote: false },
+        { countryCode: 'IN', remote: true },
+      ],
+    });
+    expect(urls).toEqual([
+      'https://api.adzuna.com/v1/api/jobs/de/search/1?what=QA+Engineer&where=Berlin',
+      'https://api.adzuna.com/v1/api/jobs/de/search/1?what=Tester&where=Berlin',
+      'https://api.adzuna.com/v1/api/jobs/in/search/1?what=QA+Engineer+remote',
+      'https://api.adzuna.com/v1/api/jobs/in/search/1?what=Tester+remote',
+    ]);
+    expect(createSource('adzuna').urls({ terms: ['QA'] })).toEqual([]);
+  });
+
   it('salary text from parts', () => {
     expect(salaryText(50000, 70000, 'EUR', 'yearly')).toBe('50,000-70,000 EUR per year');
     expect(salaryText(30, undefined, 'USD', 'hourly')).toBe('30 USD per hour');
@@ -153,8 +215,12 @@ describe('job board adapters', () => {
 describe('search', () => {
   it('asks every board, merges their jobs and reports each board', async () => {
     const http: HttpClient = async (url) => fixtureForUrl(url);
-    const result = await search(createSources(), { terms: ['QA Engineer'] }, http);
-    expect(result.jobs).toHaveLength(24);
+    const result = await search(
+      createSources(),
+      { terms: ['QA Engineer'], places: [{ countryCode: 'DE', remote: false }] },
+      http,
+    );
+    expect(result.jobs).toHaveLength(33);
     expect(result.outcomes.map((o) => [o.source, o.count])).toEqual([
       ['remotive', 3],
       ['jobicy', 3],
@@ -164,6 +230,9 @@ describe('search', () => {
       ['arbeitnow', 6],
       ['arbeitnow-uk', 6],
       ['platsbanken', 3],
+      ['himalayas', 3],
+      ['workingnomads', 3],
+      ['adzuna', 3],
     ]);
   });
 

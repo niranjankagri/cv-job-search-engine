@@ -21,6 +21,12 @@ const API_HOSTS = {
   'api.ashbyhq.com': 'ashby',
   'api.lever.co': 'lever',
   'clinicnoord.recruitee.com': 'recruitee',
+  'himalayas.app': 'himalayas',
+  'www.workingnomads.com': 'workingnomads',
+  'api.adzuna.com': 'adzuna',
+  'apply.workable.com': 'workable',
+  'api.smartrecruiters.com': 'smartrecruiters',
+  'ledgerly.wd5.myworkdayjobs.com': 'workday',
 } as const;
 
 /** The recorded answer for any board URL. */

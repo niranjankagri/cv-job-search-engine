@@ -1,21 +1,34 @@
 /**
- * Career pages of single companies, for the companies the user names. Greenhouse, Ashby, Lever and Recruitee host the career
- * pages of thousands of employers and publish each one's open jobs through a public API that a web page may call
- * (checked 23 Dec 2026). They have no search across companies, so the user adds the ones they care about.
+ * Career pages of single companies, for the companies the user names. Hiring systems host the career pages of thousands
+ * of employers and publish each one's open jobs. Greenhouse, Ashby, Lever, Recruitee and Workable may be called by a web
+ * page (checked 23 Dec 2026); SmartRecruiters and Workday only through the app's server. They have no search across
+ * companies, so the user adds the ones they care about.
  */
 import type { CompanyBoard, CompanyPlatform, Job } from '../../model/types';
 import { companyName } from '../company-catalog';
 import { decodeEntities, htmlToText } from '../html';
-import { isObject, isoDate, num, salaryText, str, type Json, type JobSource, type SourceInfo } from './source';
+import {
+  isObject,
+  isoDate,
+  num,
+  salaryText,
+  str,
+  strings,
+  type Json,
+  type JobSource,
+  type SearchQuery,
+  type SourceInfo,
+} from './source';
 
 const HOUR = 3_600_000;
 
 interface Platform {
   readonly name: string;
   readonly homepage: string;
-  /** Reads the company's key from the address of its career page. */
+  /** Reads the company's key from the address of its career page (several groups are joined with dots). */
   readonly address: RegExp;
-  readonly api: (company: string) => string;
+  readonly api: (company: string, term: string) => string;
+  readonly needs?: 'server';
   /** Field that holds the jobs; undefined when the answer is the list itself. */
   readonly list?: string;
   readonly job: (item: Json, company: string) => Omit<Job, 'id' | 'source'> & { readonly key: string };
@@ -147,6 +160,91 @@ export const COMPANY_PLATFORMS: Readonly<Record<CompanyPlatform, Platform>> = {
       };
     },
   },
+  workable: {
+    name: 'Workable',
+    homepage: 'https://www.workable.com',
+    address: /apply\.workable\.com\/(?!api\/|j\/)([\w-]+)/i,
+    api: (company) => `https://apply.workable.com/api/v1/widget/accounts/${company}?details=true`,
+    list: 'jobs',
+    job: (item, company) => ({
+      key: str(item, 'shortcode'),
+      title: str(item, 'title'),
+      company,
+      url: str(item, 'url'),
+      location: [str(item, 'city'), str(item, 'state'), str(item, 'country')].filter(Boolean).join(', '),
+      remote: item.telecommuting === true,
+      description: htmlToText(str(item, 'description')),
+      tags: [str(item, 'department'), str(item, 'function')].filter(Boolean),
+      ...optional('postedAt', isoDate(str(item, 'published_on'))),
+      ...optional('jobType', str(item, 'employment_type').toLowerCase()),
+    }),
+  },
+  smartrecruiters: {
+    name: 'SmartRecruiters',
+    homepage: 'https://www.smartrecruiters.com',
+    address: /(?:jobs|careers)\.smartrecruiters\.com\/([\w-]+)/i,
+    needs: 'server',
+    // The server follows up with each posting, because this list has no descriptions.
+    api: (company, term) =>
+      `https://api.smartrecruiters.com/v1/companies/${company}/postings?${new URLSearchParams({ q: term })}`,
+    list: 'content',
+    job: (item, company) => {
+      const place = asObject(item.location);
+      const sections = asObject(asObject(item.jobAd).sections);
+      const arrangement = place.hybrid === true ? 'hybrid' : place.remote === true ? 'remote' : 'onsite';
+      return {
+        key: str(item, 'id'),
+        title: str(item, 'name'),
+        company: str(asObject(item.company), 'name') || company,
+        url: str(item, 'postingUrl') || str(item, 'applyUrl'),
+        location: str(place, 'fullLocation') || [str(place, 'city'), str(place, 'region')].filter(Boolean).join(', '),
+        remote: arrangement === 'remote',
+        arrangement,
+        description: ['jobDescription', 'qualifications', 'additionalInformation', 'companyDescription']
+          .map((name) => asObject(sections[name]))
+          .filter((section) => str(section, 'text'))
+          .map((section) => `${str(section, 'title')}:\n${htmlToText(str(section, 'text'))}`)
+          .join('\n\n'),
+        tags: [str(asObject(item.function), 'label')].filter(Boolean),
+        ...optional('countryHint', str(place, 'country').toUpperCase()),
+        ...optional('postedAt', isoDate(str(item, 'releasedDate'))),
+        ...optional('jobType', str(asObject(item.typeOfEmployment), 'label').toLowerCase()),
+      };
+    },
+  },
+  workday: {
+    name: 'Workday',
+    homepage: 'https://www.workday.com',
+    address: /([\w-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[a-z]{2}\/)?([\w-]+)/i,
+    needs: 'server',
+    // "workiva.wd503.careers": the company, the data centre and the career site. The server adds each posting's text.
+    api: (company, term) => {
+      const [tenant = '', centre = '', site = ''] = company.split('.');
+      const search = new URLSearchParams({ searchText: term });
+      return `https://${tenant}.${centre}.myworkdayjobs.com/wday/cxs/${tenant}/${site}/jobs?${search}`;
+    },
+    list: 'jobs',
+    job: (item, company) => {
+      const location = str(item, 'location');
+      const country = asObject(asObject(item.jobRequisitionLocation).country);
+      const type = str(item, 'remoteType');
+      return {
+        key: str(item, 'jobReqId') || str(item, 'id'),
+        title: str(item, 'title'),
+        company,
+        url: str(item, 'externalUrl'),
+        location: [location, ...strings(item, 'additionalLocations')].join('; '),
+        remote: /remote/i.test(`${location} ${type}`) && !/hybrid/i.test(type),
+        ...(/hybrid/i.test(type) ? { arrangement: 'hybrid' as const } : {}),
+        description: htmlToText(str(item, 'jobDescription')),
+        tags: [],
+        ...optional('countryHint', str(country, 'alpha2Code')),
+        ...optional('postedAt', isoDate(str(item, 'startDate'))),
+        ...optional('expiresAt', isoDate(str(item, 'endDate'))),
+        ...optional('jobType', str(item, 'timeType').toLowerCase()),
+      };
+    },
+  },
 };
 
 export class CompanyBoardSource implements JobSource {
@@ -161,11 +259,12 @@ export class CompanyBoardSource implements JobSource {
       homepage: this.platform.homepage,
       description: 'Career page of one company',
       cacheMs: 3 * HOUR,
+      ...(this.platform.needs ? { needs: this.platform.needs } : {}),
     };
   }
 
-  urls(): string[] {
-    return [this.platform.api(this.board.company)];
+  urls(query?: SearchQuery): string[] {
+    return [this.platform.api(this.board.company, query?.terms[0] ?? '')];
   }
 
   parse(body: unknown): Job[] {
@@ -183,7 +282,7 @@ export class CompanyBoardSource implements JobSource {
 /** "https://job-boards.greenhouse.io/gitlab" -> the board to ask; undefined for any other address. */
 export function parseCompanyBoard(address: string): CompanyBoard | undefined {
   for (const platform of Object.keys(COMPANY_PLATFORMS) as CompanyPlatform[]) {
-    const company = COMPANY_PLATFORMS[platform].address.exec(address.trim())?.[1];
+    const company = COMPANY_PLATFORMS[platform].address.exec(address.trim())?.slice(1).join('.');
     if (company && !/^(?:www|api|app|embed)$/i.test(company)) return { platform, company };
   }
   return undefined;

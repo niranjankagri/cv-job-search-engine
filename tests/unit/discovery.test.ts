@@ -1,3 +1,4 @@
+import type { CompanyPlatform } from '../../src/model/types';
 import { describe, expect, it, vi } from 'vitest';
 import { cachedClient, MemoryStore, NotCachedError, type AnswerInfo } from '../../src/jobs/cache';
 import { companyKey, companyName, KNOWN_COMPANIES } from '../../src/jobs/company-catalog';
@@ -5,7 +6,7 @@ import { fetchJson, HttpError, type HttpClient } from '../../src/jobs/http';
 import { RateLimitError, retryingClient } from '../../src/jobs/retry';
 import { search, searchVerdict, type SourceOutcome } from '../../src/jobs/search-service';
 import { createSource, createSources } from '../../src/jobs/source-factory';
-import { CompanyBoardSource, parseCompanyBoard } from '../../src/jobs/sources/company-boards';
+import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../src/jobs/sources/company-boards';
 import { isExpired, safeUrl, validJob } from '../../src/jobs/valid-job';
 import { webSearches } from '../../src/jobs/web-search';
 import { apiFixture, fixtureForUrl } from '../builders/fixtures';
@@ -195,7 +196,7 @@ describe('We Work Remotely', () => {
 });
 
 describe('career pages of companies', () => {
-  const parse = (platform: 'greenhouse' | 'ashby' | 'lever' | 'recruitee', company: string) =>
+  const parse = (platform: CompanyPlatform, company: string) =>
     new CompanyBoardSource({ platform, company }).parse(apiFixture(platform));
 
   it('reads Greenhouse: escaped HTML, deadline, remote from the location; a job without title is skipped', () => {
@@ -238,8 +239,46 @@ describe('career pages of companies', () => {
     expect(job?.description).toContain('BIG registration');
   });
 
+  it('reads Workable', () => {
+    expect(parse('workable', 'lantern')[0]).toMatchObject({
+      id: 'workable:lantern:AB12CD34EF',
+      location: 'Hamburg, Germany',
+      remote: true,
+      jobType: 'full-time',
+    });
+  });
+
+  it('reads SmartRecruiters: hybrid, and the parts of the posting in reading order', () => {
+    const [job] = parse('smartrecruiters', 'BrandtTools');
+    expect(job).toMatchObject({ company: 'Brandt Tools', arrangement: 'hybrid', remote: false, countryHint: 'PL' });
+    expect(job?.description).toBe(
+      'Job:\nTest embedded software.\n\nQualifications:\n• 3+ years in testing\n\nCompany:\nWe make tools.',
+    );
+  });
+
+  it('reads Workday: all places, remote and hybrid, and the closing date', () => {
+    const [qa, clerk] = parse('workday', 'ledgerly.wd5.careers');
+    expect(qa).toMatchObject({
+      company: 'Ledgerly',
+      location: 'Germany - Remote; Austria - Remote',
+      remote: true,
+      countryHint: 'DE',
+      expiresAt: '2027-01-31T00:00:00.000Z',
+    });
+    expect(clerk).toMatchObject({ remote: false, arrangement: 'hybrid' });
+  });
+
+  it('Workday and SmartRecruiters are asked for the role, not for every job of the company', () => {
+    const url = (platform: CompanyPlatform, company: string) =>
+      new CompanyBoardSource({ platform, company }).urls({ terms: ['QA Engineer'] })[0];
+    expect(url('workday', 'ledgerly.wd5.careers')).toBe(
+      'https://ledgerly.wd5.myworkdayjobs.com/wday/cxs/ledgerly/careers/jobs?searchText=QA+Engineer',
+    );
+    expect(url('smartrecruiters', 'BrandtTools')).toContain('/BrandtTools/postings?q=QA+Engineer');
+  });
+
   it('a changed answer gives no jobs, not a crash', () => {
-    for (const platform of ['greenhouse', 'ashby', 'lever', 'recruitee'] as const)
+    for (const platform of Object.keys(COMPANY_PLATFORMS) as CompanyPlatform[])
       for (const body of [null, 'x', {}, { jobs: 1, offers: [null] }, [1]])
         expect(new CompanyBoardSource({ platform, company: 'x' }).parse(body)).toEqual([]);
   });
@@ -250,6 +289,10 @@ describe('career pages of companies', () => {
     ['https://jobs.ashbyhq.com/bright-desk', 'ashby', 'bright-desk'],
     ['https://jobs.lever.co/millstone', 'lever', 'millstone'],
     ['https://clinicnoord.recruitee.com/o/nurse', 'recruitee', 'clinicnoord'],
+    ['https://apply.workable.com/lantern/', 'workable', 'lantern'],
+    ['https://careers.smartrecruiters.com/BrandtTools', 'smartrecruiters', 'BrandtTools'],
+    ['https://ledgerly.wd5.myworkdayjobs.com/en-US/careers/job/x', 'workday', 'ledgerly.wd5.careers'],
+    ['https://ledgerly.wd5.myworkdayjobs.com/careers', 'workday', 'ledgerly.wd5.careers'],
   ])('reads the company from %s', (address, platform, company) => {
     expect(parseCompanyBoard(address)).toEqual({ platform, company });
   });

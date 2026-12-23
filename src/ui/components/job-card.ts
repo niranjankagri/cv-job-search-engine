@@ -321,6 +321,14 @@ export function jobCard(options: JobCardOptions): HTMLElement {
               `View on ${sourceInfo(job.source).name}`,
             )
           : null,
+        // Asked for by Adzuna's terms: its name with a link on every ad, at least 116 x 23 pixels.
+        job.source === 'adzuna'
+          ? h(
+              'a',
+              { class: 'adzuna', href: 'https://www.adzuna.com', target: '_blank', rel: 'noopener noreferrer' },
+              'Jobs by Adzuna',
+            )
+          : null,
         button(saved ? 'Saved ✓' : 'Save', actions.onSave, { 'aria-pressed': saved ? 'true' : 'false' }),
         button('Create resume', actions.onResume, { 'aria-label': `Create resume for ${job.title}` }),
         button('Cover letter', actions.onLetter, { 'aria-label': `Write cover letter for ${job.title}` }),

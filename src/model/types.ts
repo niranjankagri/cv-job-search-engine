@@ -84,10 +84,21 @@ export interface Profile {
 
 /** The job boards that are searched for everyone. */
 export type BoardId =
-  'remotive' | 'remoteok' | 'jobicy' | 'remotejobs' | 'weworkremotely' | 'arbeitnow' | 'arbeitnow-uk' | 'platsbanken';
+  | 'remotive'
+  | 'remoteok'
+  | 'jobicy'
+  | 'remotejobs'
+  | 'weworkremotely'
+  | 'arbeitnow'
+  | 'arbeitnow-uk'
+  | 'platsbanken'
+  | 'himalayas'
+  | 'workingnomads'
+  | 'adzuna';
 
 /** Hiring systems that host the career pages of single companies. */
-export type CompanyPlatform = 'greenhouse' | 'ashby' | 'lever' | 'recruitee';
+export type CompanyPlatform =
+  'greenhouse' | 'ashby' | 'lever' | 'recruitee' | 'workable' | 'smartrecruiters' | 'workday';
 
 /** A company whose career page the user added, e.g. { platform: 'greenhouse', company: 'gitlab' }. */
 export interface CompanyBoard {

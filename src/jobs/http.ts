@@ -8,6 +8,8 @@ export interface HttpOptions {
   readonly signal?: AbortSignal;
   /** Ask the board even when a recent answer is kept. */
   readonly fresh?: boolean;
+  /** Sent as JSON in a POST request; without it the request is a GET. */
+  readonly body?: unknown;
 }
 
 export type HttpClient = (url: string, options?: HttpOptions) => Promise<unknown>;
@@ -27,12 +29,16 @@ export class HttpError extends Error {
  * are public.
  */
 export function fetchJson(timeoutMs = 20_000, fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): HttpClient {
-  return async (url, { signal } = {}) => {
+  return async (url, { signal, body } = {}) => {
     const timeout = AbortSignal.timeout(timeoutMs);
     const response = await fetchImpl(url, {
       signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
       credentials: 'omit',
-      headers: { Accept: 'application/json, application/rss+xml;q=0.9' },
+      headers: {
+        Accept: 'application/json, application/rss+xml;q=0.9',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
     });
     if (!response.ok) throw new HttpError(url, response.status);
     return response.headers.get('content-type')?.includes('xml') ? response.text() : response.json();

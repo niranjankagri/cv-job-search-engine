@@ -3,14 +3,18 @@
  * class. Adding a board = one adapter file + one line here.
  */
 import type { BoardId, SourceId } from '../model/types';
+import { AdzunaSource } from './sources/adzuna';
 import { ARBEITNOW_UK, ArbeitnowSource } from './sources/arbeitnow';
 import { COMPANY_PLATFORMS } from './sources/company-boards';
+import { HimalayasSource } from './sources/himalayas';
 import { JobicySource } from './sources/jobicy';
 import { PlatsbankenSource } from './sources/platsbanken';
 import { RemoteJobsSource } from './sources/remotejobs';
 import { RemoteOkSource } from './sources/remoteok';
 import { RemotiveSource } from './sources/remotive';
+import type { ServerInfo } from './relay';
 import type { JobSource, SourceInfo } from './sources/source';
+import { WorkingNomadsSource } from './sources/workingnomads';
 import { WeWorkRemotelySource } from './sources/weworkremotely';
 
 const CONSTRUCTORS: Readonly<Record<BoardId, () => JobSource>> = {
@@ -22,6 +26,9 @@ const CONSTRUCTORS: Readonly<Record<BoardId, () => JobSource>> = {
   arbeitnow: () => new ArbeitnowSource(),
   'arbeitnow-uk': () => new ArbeitnowSource(ARBEITNOW_UK),
   platsbanken: () => new PlatsbankenSource(),
+  himalayas: () => new HimalayasSource(),
+  workingnomads: () => new WorkingNomadsSource(),
+  adzuna: () => new AdzunaSource(),
 };
 
 export const SOURCE_IDS = Object.keys(CONSTRUCTORS) as BoardId[];
@@ -38,6 +45,10 @@ export const SOURCE_INFO: readonly (SourceInfo & { readonly id: BoardId })[] = S
   ...createSource(id).info,
   id,
 }));
+
+/** Whether a board or company system can be asked: some need the app's server, or a key on it. */
+export const isAvailable = ({ needs }: Pick<SourceInfo, 'needs'>, server: ServerInfo | undefined): boolean =>
+  !needs || (!!server && (needs === 'server' || server.adzuna));
 
 /** Name and homepage of any source a job can come from. */
 export function sourceInfo(id: SourceId): Pick<SourceInfo, 'name' | 'homepage'> {
