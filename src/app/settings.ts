@@ -1,0 +1,54 @@
+/** Choices of the user that are not about the search itself. Every default is the careful one. */
+import { DEFAULT_WEIGHTS, type Weights } from '../match/scorer';
+
+export type Theme = 'system' | 'light' | 'dark';
+
+export interface Settings {
+  readonly theme: Theme;
+  /** Remember the profile, saved jobs and applications in this browser. */
+  readonly remember: boolean;
+  /** Also keep the CV's text, resumes and cover letters. Off until the user switches it on. */
+  readonly keepDocuments: boolean;
+  /** Logos come from the job boards' servers. */
+  readonly showLogos: boolean;
+  readonly compactCards: boolean;
+  /** Offer wording from the browser's own language model, where it has one. */
+  readonly useAssistant: boolean;
+  readonly weights: Weights;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  remember: true,
+  keepDocuments: false,
+  showLogos: true,
+  compactCards: false,
+  useAssistant: false,
+  weights: DEFAULT_WEIGHTS,
+};
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Stored or imported settings, each value checked on its own; anything odd falls back to its default. */
+export function readSettings(value: unknown): Settings {
+  if (!isObject(value)) return DEFAULT_SETTINGS;
+  const flag = (key: 'remember' | 'keepDocuments' | 'showLogos' | 'compactCards' | 'useAssistant') =>
+    typeof value[key] === 'boolean' ? value[key] : DEFAULT_SETTINGS[key];
+  const stored = isObject(value.weights) ? value.weights : {};
+  const weights = Object.fromEntries(
+    Object.entries(DEFAULT_WEIGHTS).map(([name, normal]) => {
+      const weight = stored[name];
+      return [name, typeof weight === 'number' && weight >= 0 && weight <= 100 ? weight : normal];
+    }),
+  ) as unknown as Weights;
+  return {
+    theme: value.theme === 'light' || value.theme === 'dark' ? value.theme : 'system',
+    remember: flag('remember'),
+    keepDocuments: flag('keepDocuments'),
+    showLogos: flag('showLogos'),
+    compactCards: flag('compactCards'),
+    useAssistant: flag('useAssistant'),
+    weights,
+  };
+}
