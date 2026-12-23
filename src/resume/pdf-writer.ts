@@ -1,9 +1,12 @@
 /**
  * Resume or letter -> PDF with selectable text, A4, 2 cm margins. pdf-lib and this file load only when a PDF is asked
- * for. The PDF's built-in fonts know the letters of Western Europe only; for other names (Łukasz, Dvořák, हिन्दी) the
- * browser's own print dialog is the better way, and the caller is told so with UnsupportedTextError.
+ * for. The PDF's built-in fonts know the letters of Western Europe only. When a text has others (Łukasz, Dvořák, Ελένη,
+ * Наталія, Nguyễn), the whole document is set in Noto, of which only the used letters go into the file. Scripts whose
+ * letters change shape or direction (हिन्दी, العربية) or need huge fonts (中文) are better left to the browser's own print
+ * dialog, and the caller is told so with UnsupportedTextError.
  */
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
+import type { FontFile, FontLoader } from './fonts';
 import type { TextBlock } from './blocks';
 import type { Template } from './templates';
 
@@ -23,7 +26,8 @@ const plain = (text: string): string =>
   text
     .replace(/[\u00A0\u2007\u2009\u202F]/g, ' ')
     .replace(/[\u2010\u2011\u2212]/g, '-')
-    .replace(/[\u200B\uFEFF]|\p{Cc}/gu, '');
+    .replace(/[\u200B\uFEFF]|\p{Cc}/gu, '')
+    .normalize('NFC');
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = [];
@@ -48,6 +52,38 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return lines;
 }
 
+/** The two fonts of the document: the built-in ones when they have every letter, otherwise Noto. */
+async function chooseFonts(
+  document: PDFDocument,
+  serif: boolean,
+  text: string,
+  load: FontLoader | undefined,
+): Promise<{ regular: PDFFont; bold: PDFFont }> {
+  const missing = (font: PDFFont): string[] => {
+    const known = new Set(font.getCharacterSet());
+    return [...new Set(text)].filter((c) => !known.has(c.codePointAt(0) ?? 0));
+  };
+  const regular = await document.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
+  let unknown = missing(regular);
+  if (unknown.length === 0) {
+    return {
+      regular,
+      bold: await document.embedFont(serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold),
+    };
+  }
+  if (load) {
+    document.registerFontkit((await import('@pdf-lib/fontkit')).default);
+    // One sign per letter, never joined ("ffi") or split ("ị" as i and dot): applicant tracking systems read the text
+    // back out of the file, and a split letter would spoil every other "i" in it.
+    const embed = async (file: FontFile) =>
+      document.embedFont(await load(file), { subset: true, features: { liga: false, ccmp: false } });
+    const noto = await embed(serif ? 'NotoSerif-Regular' : 'NotoSans-Regular');
+    unknown = missing(noto);
+    if (unknown.length === 0) return { regular: noto, bold: await embed(serif ? 'NotoSerif-Bold' : 'NotoSans-Bold') };
+  }
+  throw new UnsupportedTextError(unknown.slice(0, 5).join(' '));
+}
+
 const colour = (hex: string) => {
   const part = (at: number) => parseInt(hex.slice(at, at + 2), 16) / 255;
   return rgb(part(0), part(2), part(4));
@@ -57,17 +93,17 @@ export async function blocksToPdf(
   blocks: readonly TextBlock[],
   template: Template,
   title: string,
+  loadFont?: FontLoader,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const document = await PDFDocument.create();
   document.setTitle(title);
-  const serif = template.font === 'serif';
-  const regular = await document.embedFont(serif ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
-  const bold = await document.embedFont(serif ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
-  const known = new Set(regular.getCharacterSet());
-  const unknown = new Set(
-    [...blocks.map((block) => plain(block.text)).join('')].filter((c) => !known.has(c.codePointAt(0) ?? 0)),
+  const everything = blocks.map((block) => plain(block.text)).join('');
+  const { regular, bold } = await chooseFonts(
+    document,
+    template.font === 'serif',
+    template.capitals ? everything + everything.toUpperCase() : everything,
+    loadFont,
   );
-  if (unknown.size > 0) throw new UnsupportedTextError([...unknown].slice(0, 5).join(' '));
 
   const accent = colour(template.accent);
   const [ink, soft] = [rgb(0.1, 0.1, 0.1), rgb(0.27, 0.27, 0.27)];

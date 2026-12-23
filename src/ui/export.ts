@@ -4,7 +4,14 @@ import { blocksToDocx, DOCX_MIME } from '../resume/docx-writer';
 import { templateOf, type TemplateId } from '../resume/templates';
 import { downloadFile, printAs } from './download';
 import { h } from './dom';
+import type { FontLoader } from '../resume/fonts';
 import { button } from './components/forms';
+
+const loadFont: FontLoader = async (file) => {
+  const response = await fetch(`${import.meta.env.BASE_URL}fonts/${file}.ttf`);
+  if (!response.ok) throw new Error('The font for these letters could not be loaded. Try again, or use Word or print.');
+  return new Uint8Array(await response.arrayBuffer());
+};
 
 export interface ExportSource {
   blocks: () => readonly TextBlock[];
@@ -19,7 +26,12 @@ export function exportButtons({ blocks, text, template, fileName }: ExportSource
     problem.textContent = '';
     try {
       const { blocksToPdf, PDF_MIME } = await import('../resume/pdf-writer');
-      const bytes = await blocksToPdf(blocks(), templateOf(template()), fileName('pdf').replace(/\.pdf$/, ''));
+      const bytes = await blocksToPdf(
+        blocks(),
+        templateOf(template()),
+        fileName('pdf').replace(/\.pdf$/, ''),
+        loadFont,
+      );
       downloadFile(fileName('pdf'), PDF_MIME, bytes as BlobPart);
     } catch (error) {
       problem.textContent = error instanceof Error ? error.message : String(error);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { docxToText } from '../../src/cv/docx';
@@ -109,6 +110,34 @@ describe('PDF', () => {
     await expect(blocksToPdf([{ kind: 'text', text: 'Łukasz' }], TEMPLATES.modern, 'x')).rejects.toThrow(
       UnsupportedTextError,
     );
+  });
+
+  it.each(['modern', 'leadership'] as const)(
+    '%s: writes other European alphabets, with only the letters it needs',
+    async (id) => {
+      const text = 'Łukasz Dvořák, Çağrı, Ελένη, Наталія, Nguyễn Thị Minh: efficient office';
+      const bytes = await blocksToPdf(
+        [
+          { kind: 'heading', text },
+          { kind: 'text', text },
+        ],
+        TEMPLATES[id],
+        'x',
+        async (file) => new Uint8Array(readFileSync(`public/fonts/${file}.ttf`)),
+      );
+      const written = (await pdfText(bytes)).text;
+      // Exactly: a tracking system must not read "effịcịent" because a name has an "ị".
+      expect(written.split(text)).toHaveLength(3);
+      expect(bytes.length).toBeLessThan(120_000);
+    },
+  );
+
+  it('refuses scripts it would print wrongly, also with the larger fonts', async () => {
+    const load = async (file: string) => new Uint8Array(readFileSync(`public/fonts/${file}.ttf`));
+    for (const name of ['निरंजन', 'محمد', '中文'])
+      await expect(blocksToPdf([{ kind: 'text', text: name }], TEMPLATES.modern, 'x', load)).rejects.toThrow(
+        'Use "Print or save as PDF" or Word instead',
+      );
   });
 
   it('letters: paragraphs apart, address lines together', async () => {

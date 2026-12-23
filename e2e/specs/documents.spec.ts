@@ -39,6 +39,18 @@ test.describe('resume builder', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('a name from any European alphabet goes into the PDF and can be read back', async ({ cv, resume, page }) => {
+    await cv.useSample('nurse');
+    await resume.open();
+    await resume.root.getByRole('button', { name: 'Open my master resume' }).click();
+    await resume.root.getByLabel('Name', { exact: true }).fill('Łucja Dvořáková');
+    const copy = test.info().outputPath('resume.pdf');
+    await (await resume.download('Download PDF')).saveAs(copy);
+    await page.goto('./#/start');
+    await cv.upload(copy);
+    await expect(page.getByTestId('profile-step')).toContainText("Read from Łucja Dvořáková's CV");
+  });
+
   test('edits are kept as a version when the resume is built again', async ({ cv, resume, page }) => {
     await cv.useSample('nurse');
     await resume.open();
