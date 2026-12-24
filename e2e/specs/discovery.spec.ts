@@ -1,3 +1,4 @@
+import { HIDE } from '../pages/results-page';
 import { expect, test } from '../support/app-fixture';
 
 test.describe('searching the boards', () => {
@@ -187,7 +188,7 @@ test.describe('filters', () => {
     await expect(more).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByRole('button', { name: /^Write cover letter for / })).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(card.getByRole('button', { name: /^Not interested in / })).toBeFocused();
+    await expect(card.getByRole('button', { name: HIDE })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(more).toBeFocused();
     await expect(more).toHaveAttribute('aria-expanded', 'false');

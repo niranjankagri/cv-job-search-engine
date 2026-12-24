@@ -18,50 +18,66 @@ It runs in the browser: no account, no key, and no server needed (an optional on
 | Page | What you do there |
 |---|---|
 | **Start** | Two ways in: find jobs using a CV, or create a resume using a job description |
-| **Dashboard** | Counts and charts from your own searches and applications: scores, countries, boards, skills asked for, skills to learn, how far applications got |
+| **Dashboard** | Counts and charts from your own searches and applications: scores, countries, boards, skills asked for, skills to learn, how far applications got. **Every number opens exactly the jobs it counts.** Weekly and monthly reports as PDF or CSV |
 | **My Profile** | Correct what was read, with a note on how sure the reader is; set remote, on-site, hybrid, relocation, visa, permits, salary, time zones, contract; keep several named profiles; choose boards and companies |
-| **Discover Jobs** | Results appear while slow boards are still answering; filters with chips, saved searches, five sort orders, compact or detailed cards |
+| **Discover Jobs** | Results appear while slow boards are still answering; quick filters, a drawer with all filters that says how many jobs each one hides, saved searches, five sort orders, compact or detailed cards; **compare up to four jobs side by side** |
 | **Saved Jobs** | Kept with their whole text, so they stay readable after the posting is closed |
 | **Application Tracker** | Twelve statuses with history, table and board, interviews and follow-ups with reminders, notes, own entries, a warning before applying twice to one company, CSV and Excel export |
-| **Resume Builder** | A resume for one job or a master resume; edit, move, hide, rename and add sections; five looks; undo and redo; versions; comparison with the CV; an estimate for applicant tracking systems; PDF, Word, text and print |
+| **Resume Builder** | A resume for one job or a master resume; edit, move, hide, rename and add sections; five looks; undo and redo; versions; comparison with the CV or an earlier version; required, optional and missing skills at a glance; an estimate for applicant tracking systems; PDF, Word, text and print |
 | **Cover Letter** | Five styles, from facts of the CV and your own reason for applying; versions; PDF and Word |
 | **Interview Preparation** | Questions from the posting and your own jobs, the STAR structure, questions to ask, checklist, notes per job |
-| **Settings** | Light or dark, weights of the score, what is remembered, backup and restore, delete everything |
+| **Settings** | Light or dark, weights of the score, personal recommendations, what is remembered, backup and restore, delete everything |
 
 | Dashboard | Application Tracker |
 |---|---|
 | ![Dashboard](docs/images/dashboard.png) | ![Tracker](docs/images/tracker.png) |
 | **Resume Builder** | **Cover Letter** |
 | ![Resume](docs/images/resume.png) | ![Letter](docs/images/letter.png) |
+| **Compare jobs** | **On a phone, dark** |
+| ![Comparison](docs/images/compare.png) | ![Phone](docs/images/phone.png) |
 | **My Profile** | **Interview Preparation** |
 | ![Profile](docs/images/profile.png) | ![Interview](docs/images/interview.png) |
 
-The pictures show a real search (23 Dec 2026) with the fictional sample CV "Marketing manager (Germany)"; the
-applications in them were made for the picture. [Start page](docs/images/start.png), [on a phone, dark](docs/images/phone.png).
+The pictures show a real search (24 Dec 2026) with the fictional sample CV "Marketing manager (Germany)"; the
+applications in them were made for the picture. [Start page](docs/images/start.png).
 
 ## How a job is scored
 
-Two questions are kept apart: **does the work fit?** (the score) and **can you take it?** (the label "Open to you",
-"Check if open to you" or "Not open to you").
+Two questions are kept apart: **does the work fit?** (the score) and **can you take it?** (the label).
+
+| Label | Meaning |
+|---|---|
+| Eligible now | from where you live, with nothing in the posting against it |
+| Eligible after relocation | after moving to a country where you may already work |
+| Eligible with sponsorship | after moving, and the posting says that it sponsors the visa |
+| Verification required | something is unclear, contradictory or not mentioned, and has to be asked |
+| Ineligible | the posting, or your own wishes, rule it out, with the reason |
 
 The score is a weighted average of independent rules (`src/match/rules`, one class each). You can change the weights in
 the settings.
 
 | Rule | Usual weight | What it compares |
 |---|---:|---|
-| Skills | 45 | the skills the posting names against yours. **Required ones count most, optional ones little**, words that are only mentioned hardly at all; synonyms and close relatives are known |
-| Role | 25 | the posting's title against your roles (developer = engineer, tester = QA). A shared word is not enough: "AI Automation Engineer" is not a test automation job |
-| Experience and level | 10 | the title's level and the years asked for, against your years in that role |
+| Skills | 45 | the skills the posting names against yours. **Required ones count most, optional ones little**, words that are only mentioned hardly at all. "Java or Python" is one requirement that either skill meets; "no Java needed" is none |
+| Role | 25 | the posting's title against your roles (developer = engineer, tester = QA). A shared word is not enough: "AI Automation Engineer" is not a test automation job, and testing metal is not testing software |
+| Duties | 10 | what the posting says you would do, against what your jobs in the CV were about |
+| Experience and level | 15 | the title's level and the range of years asked for, against yours. Far too much experience counts too: ten years for a "0-1 year" job is no match |
 | Location | 10 | remote and for whom, hybrid or on-site and where, against what you want |
 | Freshness | 5 | newer postings first; an old one cannot be a strong match |
 | Industry and leadership | 5 | only when both the posting and the CV say something |
 | Salary | 5 | against your lowest salary, in the same currency |
 
 - **Silence is not judged.** What a posting does not mention is "not rated" and leaves the average.
-- **Limits**: a job that shares neither skills nor role with you gets 15 at most, one in a language you lack 59.
+- **Limits** keep a good average from hiding a problem: a job of another profession gets 29 at most, one that shares only
+  general skills such as "communication" 39, one in a language you lack or with too few of its required skills 59, one that
+  says too little to judge 69. A job for beginners gets 39 at most for someone with years of experience, one clearly
+  below or above your level 59. A strong match starts at 70. You can change every limit in the settings.
 - **Eligibility** looks at place, work permit, visa, relocation, language, time zone, contract and closing date. Visa and
   relocation are *available*, *not available*, *conflicting* or *not mentioned*, with the sentence of the posting. Not
   mentioned is never shown as a yes.
+- **Personal recommendations** (off at first) learn from what you save, dismiss and rate, and move jobs up or down **in
+  the list only**. The score stays the same, each move says why, single preferences can be switched off, and jobs that are
+  closed to you never gain from it. All of it stays in the browser.
 - "Why this score" on each card shows every part, the coverage of required and optional skills, and the posting's words.
 
 The weights are in `src/match/scorer.ts` (`DEFAULT_WEIGHTS`), the other limits next to the rule they belong to.
@@ -81,19 +97,29 @@ Searched directly, because they have a free interface that a web page may call:
 | [Arbeitnow UK](https://www.arbeitnow.co.uk) | United Kingdom, on-site and remote |
 | [Platsbanken](https://arbetsformedlingen.se/platsbanken/) | Sweden's public employment service, every field |
 
-**Company career pages** on Greenhouse, Ashby, Lever and Recruitee can be searched too. My Profile suggests 24 companies
+**Company career pages** on Greenhouse, Ashby, Lever, Recruitee and Workable can be searched too. My Profile suggests 24 companies
 and takes the address of any other page on these systems. None is searched before you choose it.
 
-**Other sites** (LinkedIn, Indeed, Google Jobs, Himalayas, Wellfound, a national site such as Naukri or Jobindex, and
-more) do not allow such calls. Below the results there are links that open them with your role and place filled in.
+**Other sites** are opened by links below the results, with your role and place filled in. Only interfaces that a site
+documents and allows are used; nothing is collected from its pages. My Profile shows the same table:
+
+| Way | Sites |
+|---|---|
+| Direct browser API | Remotive, Jobicy, Remote OK, RemoteJobs.org, Arbeitnow, Arbeitnow UK, Platsbanken; Greenhouse, Ashby, Lever, Recruitee, Workable |
+| RSS feed | We Work Remotely |
+| Server-assisted API | Himalayas, Working Nomads, Adzuna (free key); Workday, SmartRecruiters |
+| External prefilled search link | LinkedIn, Indeed, Google Jobs, Wellfound, Cutshort, DailyRemote, Jobspresso, EU Remote Jobs, Remote Rocketship (its API is for paying subscribers), Jobgether (documents an API, but its protection turns servers away), national sites such as Naukri or Jobindex |
+| Unsupported | other career systems, such as Personio, Teamtailor or BambooHR: paste the job description instead |
 
 Boards are asked in parallel. A slow or broken board never holds up the others: it is named, and "Try again" asks only
-that one. Answers are kept for one to six hours, "too many requests" is respected, and each card links to the original.
+that one. If it had answered in the last days, those jobs are shown and marked as such, and My Profile says which boards keep
+failing. The same vacancy on two boards is shown once, with both links, and closed ones are left out. Answers are kept for one to six hours, "too many requests" is respected, and each card links to the original.
 
 ## Resumes and letters
 
 **They never claim anything the CV does not say.** Tailoring puts the matching skills first, moves the closest bullets
-to the top of their own job and may add one sentence with skills the CV proves. A missing skill is added only when you
+to the top of their own job and may add one sentence with skills the CV proves. A letter takes up what the posting asks for in
+whole sentences built from lines of the CV. A missing skill is added only when you
 press it to confirm that you have it. Edits are kept as a version before anything is written anew.
 
 The check for applicant tracking systems is an **estimate** from what such systems are known to look at. Each one works
@@ -106,7 +132,7 @@ differently, so it promises nothing.
 | CV, resumes, letters | read and written in this browser, never uploaded. In memory only, unless you allow keeping them |
 | Role names, sometimes a skill or country | to the job boards you chose, when you search. As every website, they also see your internet address |
 | Logos | loaded from the boards' servers; can be switched off |
-| Profile, saved jobs, applications, notes | in this browser (`localStorage`), unless you switch that off |
+| Profile, saved jobs, applications, notes, ratings | in this browser (`localStorage`), unless you switch that off |
 | Boards' answers, kept documents | in this browser (`IndexedDB`); answers older than a week are removed on the next visit |
 
 - Browser storage is **not encrypted**: people using the same browser account can see it, and clearing the browsing data
@@ -154,6 +180,7 @@ src/
   cv/          file readers, sections, dates, profile and CV details
   jobs/        board and company adapters made by a factory, HTTP with timeout and retry, cache, search service, links
   match/       what a posting asks for, eligibility, scoring rules (one class per rule), scorer
+  recommend/   what the own choices say, and the order that follows from it
   resume/      tailoring, templates, comparison, ATS estimate, Word and PDF writers
   letter/  interview/  tracker/  insights/  ai/    one topic each
   storage/     versioned key-value storage, migrations, IndexedDB tables
@@ -194,8 +221,8 @@ checks that the published page is the new build. `dist/` uses relative paths, so
 
 | Suite | Count | What |
 |---|---:|---|
-| Unit, integration, regression (Vitest) | 487 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 1,500 jobs |
-| End-to-end (Playwright) | 97 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
+| Unit, integration, regression (Vitest) | 791 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 3,000 jobs, and the wrong matches once seen on the real boards |
+| End-to-end (Playwright) | 112 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
 | Live contract | 26 | each real board and company system still answers, allows browser calls and can be read |
 
 The end-to-end tests answer the boards from `tests/fixtures/api` and fix the clock, so they need no internet and give the
@@ -219,6 +246,7 @@ comes from builders (`tests/builders`), pages are behind page objects (`e2e/page
 
 | What you see | What helps |
 |---|---|
+| "... did not answer. Its jobs are from ..." | The board failed, and these are its last answers. Try again later |
 | "... could not be reached" | The board is down or limits requests. "Try these boards again" asks only those |
 | No jobs, or very few | Add a role in My Profile, lower the minimum score, look at the active filters, or use the links to other sites |
 | "Choose your CV again" | The CV's text is not kept by default. Settings: "Also keep the text of my CV, resumes and letters" |

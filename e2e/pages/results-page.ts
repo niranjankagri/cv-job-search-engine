@@ -1,5 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 
+/** Hides this one job; "Not interested in this company" is feedback on more than one. */
+export const HIDE = /^Not interested in (?!this company$)/;
+
 /** One job card in the results. */
 export class JobCard {
   readonly score: Locator;
@@ -43,7 +46,7 @@ export class JobCard {
   }
 
   async dismiss(): Promise<void> {
-    await this.choose(/^Not interested in /);
+    await this.choose(HIDE);
   }
 
   async scoreValue(): Promise<number> {

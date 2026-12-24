@@ -1,6 +1,6 @@
 {
   "name": "cv-job-search-engine",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Job search workspace that runs in the browser: reads a CV, ranks jobs from free boards with reasons, writes resumes and cover letters, tracks applications and prepares interviews.",
   "license": "MIT",

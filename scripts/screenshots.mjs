@@ -34,6 +34,16 @@ await job(2).waitFor({ timeout: 60_000 });
 await page.getByTestId('stop-search').waitFor({ state: 'detached', timeout: 60_000 });
 await shot('jobs');
 
+for (const index of [0, 1, 2])
+  await job(index)
+    .getByRole('button', { name: /^Compare / })
+    .click();
+await page.getByTestId('open-comparison').click();
+await page.getByTestId('job-comparison').waitFor();
+await shot('compare');
+await page.keyboard.press('Escape');
+await page.getByRole('dialog').waitFor({ state: 'detached' });
+
 const count = await page.getByTestId('result-count').textContent();
 const top = await page
   .locator('[data-testid="job"]')

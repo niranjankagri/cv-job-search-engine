@@ -15,7 +15,7 @@ const outgoing: typeof fetch = (url, init) =>
   fetch(url, {
     ...init,
     redirect: 'error',
-    headers: { ...(init?.headers as Record<string, string>), 'User-Agent': 'cv-job-search/2.1' },
+    headers: { ...(init?.headers as Record<string, string>), 'User-Agent': 'cv-job-search/2.2' },
   });
 
 const server = createServer(
