@@ -76,6 +76,20 @@ test.describe('pages', () => {
       await results.filter('Country');
       await check('filters');
       await results.closeFilters();
+      await results
+        .job(1)
+        .root.getByRole('button', { name: /^More actions for / })
+        .click();
+      await check('more actions');
+      await page.keyboard.press('Escape');
+      for (const index of [0, 1])
+        await results
+          .job(index)
+          .root.getByRole('button', { name: /^Compare / })
+          .click();
+      await page.getByTestId('open-comparison').click();
+      await check('comparison');
+      await app.dialog.getByRole('button', { name: 'Close', exact: true }).click();
       await results.job(0).writeLetter();
       await check('letter');
       for (const name of [
@@ -88,6 +102,14 @@ test.describe('pages', () => {
         await app.open(name);
         await check(name);
       }
+      await app.open('Dashboard');
+      await page.getByTestId('report-week').click();
+      await check('report');
+      await app.confirm('Close');
+      await app.open('My Profile');
+      await page.getByTestId('site-access').locator('summary').click();
+      await check('how sites are reached');
+      await app.open('Application Tracker');
       await tracker.show('Board');
       await check('board');
       await tracker.openApplication('Senior QA Automation Engineer');
