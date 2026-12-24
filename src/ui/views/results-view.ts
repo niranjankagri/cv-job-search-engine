@@ -9,7 +9,8 @@ import { filterPanel } from '../components/filter-panel';
 import { button } from '../components/forms';
 import { JobList } from '../components/job-list';
 import { webSearchPanel } from '../components/web-search-panel';
-import { h, mount, type Child } from '../dom';
+import { describeHealth } from '../../jobs/source-health';
+import { dateText, h, mount, type Child } from '../dom';
 import { changed, type ViewFactory } from '../view';
 
 function profileSummary(state: AppState): string {
@@ -86,9 +87,16 @@ export const resultsView: ViewFactory = (context) => {
     );
   };
 
+  /** Said from the second failure on: one is chance. */
+  const lately = ({ health }: AppState, name: string): string | null => {
+    const known = health[name];
+    return known && known.failures > 1 ? ` It ${describeHealth(known, dateText)}.` : null;
+  };
+
   const showBoards = (s: AppState) => {
     const failed = s.outcomes.filter((o) => o.error);
     const answered = s.outcomes.filter((o) => !o.error);
+    const stale = answered.filter((o) => o.stale);
     const when = (o: (typeof answered)[number]): string =>
       o.cached && o.answeredAt
         ? sameDay(o.answeredAt, now())
@@ -98,9 +106,22 @@ export const resultsView: ViewFactory = (context) => {
     mount(
       boards,
       ...failed.map((o) =>
-        h('p', { class: 'notice', 'data-testid': 'source-error' }, `${o.name} could not be reached (${o.error}).`),
+        h(
+          'p',
+          { class: 'notice', 'data-testid': 'source-error' },
+          `${o.name} could not be reached (${o.error}).`,
+          s.search ? null : lately(s, o.name),
+        ),
       ),
-      failed.length && !s.search
+      ...stale.map((o) =>
+        h(
+          'p',
+          { class: 'notice', 'data-testid': 'source-stale' },
+          `${o.name} did not answer (${o.stale}). Its jobs are ${when(o)}.`,
+          s.search ? null : lately(s, o.name),
+        ),
+      ),
+      failed.length + stale.length > 0 && !s.search
         ? button('Try these boards again', () => void controller.findJobs(), { 'data-testid': 'retry-boards' })
         : null,
       answered.length || s.search

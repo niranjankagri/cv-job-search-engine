@@ -65,10 +65,14 @@ export function tableCache(table: Table<CacheEntry>, now: () => number = Date.no
 export interface AnswerInfo {
   readonly savedAt: number;
   readonly cached: boolean;
+  /** The service failed with this message; the answer is the last one it gave. */
+  readonly failed?: string;
 }
 
 export interface CacheOptions {
   readonly onAnswer?: (url: string, info: AnswerInfo) => void;
+  /** When a service fails, its last answer is used if it is not older than this. */
+  readonly rescueMs?: number;
 }
 
 export class NotCachedError extends Error {
@@ -83,7 +87,7 @@ export function cachedClient(
   store: KeyValueStore | ResponseCache,
   ttlFor: (url: string) => number,
   now: () => number = Date.now,
-  { onAnswer }: CacheOptions = {},
+  { onAnswer, rescueMs = 0 }: CacheOptions = {},
 ): HttpClient {
   const cache = 'getItem' in store ? keyValueCache(store) : store;
   const memory = new Map<string, CacheEntry>();
@@ -96,7 +100,16 @@ export function cachedClient(
         return entry.body;
       }
     }
-    const body = await inner(url, options);
+    let body: unknown;
+    try {
+      body = await inner(url, options);
+    } catch (error) {
+      const last = memory.get(url) ?? (await cache.get(url).catch(() => undefined));
+      if (options?.signal?.aborted || !last || now() - last.savedAt >= rescueMs) throw error;
+      const failed = error instanceof Error ? error.message : String(error);
+      onAnswer?.(url, { savedAt: last.savedAt, cached: true, failed });
+      return last.body;
+    }
     const entry: CacheEntry = { savedAt: now(), body };
     memory.set(url, entry);
     onAnswer?.(url, { savedAt: entry.savedAt, cached: false });

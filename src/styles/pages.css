@@ -408,3 +408,7 @@
 .report-table td:last-child {
   white-space: nowrap;
 }
+.health {
+  color: var(--note-ink);
+  font-size: 0.9em;
+}

@@ -4,6 +4,7 @@
  * and new value of the part it shows.
  */
 import type { ServerInfo } from '../jobs/relay';
+import type { HealthByName } from '../jobs/source-health';
 import type { SourceOutcome } from '../jobs/search-service';
 import type { LetterOptions } from '../letter/letter';
 import type { BoardId, CompanyBoard, Job, Profile, ScoredJob } from '../model/types';
@@ -97,6 +98,7 @@ export interface AppState {
   readonly seen: SeenJobs;
   readonly results: readonly ScoredJob[];
   readonly outcomes: readonly SourceOutcome[];
+  readonly health: HealthByName;
   readonly filters: Filters;
   /** The filters before a dashboard number was opened or the filters were cleared, to go back to. */
   readonly previousFilters?: Filters;

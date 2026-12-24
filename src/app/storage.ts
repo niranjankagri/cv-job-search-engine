@@ -6,6 +6,7 @@
  * page. Layouts of earlier versions are brought up to date first (storage/migrations.ts).
  */
 import { clearCache, MemoryStore, type KeyValueStore } from '../jobs/cache';
+import { isHealth, type HealthByName } from '../jobs/source-health';
 import { SOURCE_IDS } from '../jobs/source-factory';
 import { COMPANY_PLATFORMS } from '../jobs/sources/company-boards';
 import type { BoardId, CompanyBoard, Job, Profile } from '../model/types';
@@ -154,6 +155,8 @@ const SLOTS = {
     empty: '' as string,
   },
   interview: { read: recordOf(isNotes), empty: {} as Readonly<Record<string, InterviewNotes>> },
+  /** How each board answered lately. */
+  health: { read: recordOf(isHealth), empty: {} as HealthByName },
   /** When each kind of report was last opened, to say when a new one is due. */
   reports: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as Readonly<Record<string, string>> },
   /** When the last search ran; undefined before the first one. */

@@ -74,6 +74,7 @@ export function initialState(storage: AppStorage): AppState {
     feedback: storage.load('feedback'),
     mutedSignals: storage.load('mutedSignals'),
     reports: storage.load('reports'),
+    health: storage.load('health'),
     compared: [],
     applications: storage.load('applications'),
     settings: storage.load('settings'),

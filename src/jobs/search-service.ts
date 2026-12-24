@@ -17,6 +17,8 @@ export interface SourceOutcome {
   readonly name: string;
   readonly count: number;
   readonly error?: string;
+  /** The board failed with this message; its jobs are those of its last answer. */
+  readonly stale?: string;
   /** Closed or unusable postings that were left out. */
   readonly dropped?: number;
   /** When the board gave this answer, and whether it was kept from an earlier search. */
@@ -67,10 +69,12 @@ export async function search(
         const all = await fetchJobs(source, query, http, request);
         const jobs = all.flatMap((job) => validJob(job, now()) ?? []).filter((job) => !isExpired(job, now()));
         const info = source.urls(query).flatMap((url) => answerInfo?.(url) ?? []);
+        const stale = info.find((i) => i.failed)?.failed;
         const outcome: SourceOutcome = {
           source: id,
           name,
           count: jobs.length,
+          ...(stale ? { stale } : {}),
           ...(all.length > jobs.length ? { dropped: all.length - jobs.length } : {}),
           ...(info.length > 0
             ? { answeredAt: Math.min(...info.map((i) => i.savedAt)), cached: info.every((i) => i.cached) }

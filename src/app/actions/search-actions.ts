@@ -7,6 +7,7 @@ import { buildQuery } from '../../jobs/query-builder';
 import { retryingClient } from '../../jobs/retry';
 import { search, searchVerdict, type SearchResult, type SourceOutcome } from '../../jobs/search-service';
 import { searchPlaces } from '../../jobs/web-search';
+import { nextHealth } from '../../jobs/source-health';
 import { createSources, isAvailable } from '../../jobs/source-factory';
 import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../jobs/sources/company-boards';
 import type { JobSource, SearchQuery } from '../../jobs/sources/source';
@@ -27,7 +28,7 @@ const SEEN_FOR = 90 * DAY;
 
 /** What the page says when a search has ended. */
 function summaryOf(outcomes: readonly SourceOutcome[]): { kind: 'idle' | 'error'; message: string } {
-  const failed = outcomes.filter((o) => o.error).map((o) => o.name);
+  const failed = outcomes.filter((o) => o.error || o.stale).map((o) => o.name);
   switch (searchVerdict(outcomes)) {
     case 'all-failed':
       return {
@@ -42,7 +43,10 @@ function summaryOf(outcomes: readonly SourceOutcome[]): { kind: 'idle' | 'error'
     case 'no-jobs':
       return { kind: 'idle', message: 'The boards answered, but had no jobs for these roles.' };
     case 'found':
-      return { kind: 'idle', message: '' };
+      return {
+        kind: 'idle',
+        message: failed.length ? `${failed.join(', ')} did not answer; showing the jobs from before.` : '',
+      };
   }
 }
 
@@ -73,7 +77,7 @@ export class SearchActions {
       this.cache,
       (url) => ttlByHost.get(new URL(url).host) ?? 3 * 3_600_000,
       () => this.context.now().getTime(),
-      { onAnswer: (url, info) => this.answers.set(url, info) },
+      { onAnswer: (url, info) => this.answers.set(url, info), rescueMs: RESTORE_FOR },
     );
   }
 
@@ -134,6 +138,7 @@ export class SearchActions {
     const { seen, fresh: found } = this.remember(result, searchedAt);
     storage.save('searchedAt', searchedAt);
     storage.save('seen', seen);
+    keep(this.context, 'health', nextHealth(store.get().health, result.outcomes, now()));
     store.update({
       jobs: result.jobs,
       outcomes: result.outcomes,
