@@ -230,6 +230,12 @@ span.company-logo {
   color: var(--have-ink);
   border-color: transparent;
 }
+.badge.relocation,
+.badge.sponsorship {
+  background: var(--accent-soft);
+  color: var(--brand);
+  border-color: transparent;
+}
 .badge.check,
 .badge.conflicting {
   background: var(--note-bg);

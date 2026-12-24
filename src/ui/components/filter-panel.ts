@@ -50,6 +50,21 @@ function moreFilters(controller: Controller, state: AppState): HTMLElement {
     'div',
     { class: 'filter-grid' },
     group(
+      'Can I take it?',
+      checkbox('f-eligible-now', 'Immediately eligible jobs only', f.eligibleNow, (eligibleNow) =>
+        set({ eligibleNow }),
+      ),
+      checkbox('f-from-home', 'Remote from my current location', f.remoteFromHome, (remoteFromHome) =>
+        set({ remoteFromHome }),
+      ),
+      checkbox('f-worldwide', 'Worldwide remote', f.remoteWorldwide, (remoteWorldwide) => set({ remoteWorldwide })),
+      checkbox('f-moving', 'Relocation opportunities', f.moving, (moving) => set({ moving })),
+      checkbox('f-visa', 'Visa sponsorship available', f.visa, (visa) => set({ visa })),
+      checkbox('f-relocation', 'Helps with relocation', f.relocation, (relocation) => set({ relocation })),
+      checkbox('f-check', 'Include jobs requiring verification', f.showCheck, (showCheck) => set({ showCheck })),
+      checkbox('f-blocked', 'Exclude restricted opportunities', !f.showBlocked, (on) => set({ showBlocked: !on })),
+    ),
+    group(
       'Job',
       textField(
         'f-title',
@@ -107,8 +122,6 @@ function moreFilters(controller: Controller, state: AppState): HTMLElement {
         f.language,
         (language) => set({ language }),
       ),
-      checkbox('f-visa', 'Offers visa sponsorship', f.visa, (visa) => set({ visa })),
-      checkbox('f-relocation', 'Helps with relocation', f.relocation, (relocation) => set({ relocation })),
     ),
     group(
       'Conditions',
@@ -245,7 +258,7 @@ export function filterPanel(controller: Controller): FilterPanel {
     oninput: (e: Event) => setText((e.target as HTMLInputElement).value),
   });
   const remote = checkbox('remote-only', 'Remote only', f.remoteOnly, (remoteOnly) => set({ remoteOnly }));
-  const blocked = checkbox('show-blocked', 'Also jobs not open to me', f.showBlocked, (showBlocked) =>
+  const blocked = checkbox('show-blocked', 'Also ineligible jobs', f.showBlocked, (showBlocked) =>
     set({ showBlocked }),
   );
   const saved = checkbox('saved-only', savedLabel, f.savedOnly, (savedOnly) => set({ savedOnly }));

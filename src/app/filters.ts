@@ -41,6 +41,15 @@ export interface Filters {
   readonly remoteOnly: boolean;
   /** Also show jobs the person cannot take (wrong country, on-site when remote only). */
   readonly showBlocked: boolean;
+  /** Also show jobs where something has to be asked first (visa, country, language). */
+  readonly showCheck: boolean;
+  /** Only jobs that can be started now, without moving. */
+  readonly eligibleNow: boolean;
+  /** Remote, and open to the person's country (or to everyone). */
+  readonly remoteFromHome: boolean;
+  readonly remoteWorldwide: boolean;
+  /** Only jobs the person would move to another country for. */
+  readonly moving: boolean;
   readonly savedOnly: boolean;
   /** In title, company or place. */
   readonly text: string;
@@ -83,6 +92,11 @@ export const DEFAULT_FILTERS: Filters = {
   maxScore: 100,
   remoteOnly: false,
   showBlocked: false,
+  showCheck: true,
+  eligibleNow: false,
+  remoteFromHome: false,
+  remoteWorldwide: false,
+  moving: false,
   savedOnly: false,
   text: '',
   sort: 'score',
@@ -189,6 +203,31 @@ export const FILTER_RULES: Readonly<Record<string, FilterRule>> = {
     chip: (f) => (f.remoteOnly ? 'Remote only' : undefined),
     keep: (r) => r.features.arrangement.kind === 'remote',
     clear: { remoteOnly: false },
+  },
+  eligibleNow: {
+    chip: (f) => (f.eligibleNow ? 'Eligible now' : undefined),
+    keep: (r) => r.eligibility.status === 'eligible',
+    clear: { eligibleNow: false },
+  },
+  showCheck: {
+    chip: (f) => (f.showCheck ? undefined : 'Without jobs to verify'),
+    keep: (r) => r.eligibility.status !== 'check',
+    clear: { showCheck: true },
+  },
+  remoteFromHome: {
+    chip: (f) => (f.remoteFromHome ? 'Remote from where I live' : undefined),
+    keep: ({ eligibility: { scope } }) => scope === 'home' || scope === 'worldwide',
+    clear: { remoteFromHome: false },
+  },
+  remoteWorldwide: {
+    chip: (f) => (f.remoteWorldwide ? 'Remote worldwide' : undefined),
+    keep: (r) => r.eligibility.scope === 'worldwide',
+    clear: { remoteWorldwide: false },
+  },
+  moving: {
+    chip: (f) => (f.moving ? 'Relocation opportunities' : undefined),
+    keep: (r) => r.eligibility.moves,
+    clear: { moving: false },
   },
   text: {
     chip: (f) => (f.text.trim() ? `"${f.text.trim()}"` : undefined),

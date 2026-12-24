@@ -99,7 +99,7 @@ test.describe('filters', () => {
     await cv.useSample('marketing-manager');
     await profile.findJobs();
     await results.setMinScore(0);
-    await results.check('Also jobs not open to me');
+    await results.check('Also ineligible jobs');
     const all = await results.jobs.count();
     await (await results.filter('Hybrid')).check();
     await (await results.filter('Country')).selectOption({ label: 'Germany' });
@@ -163,7 +163,7 @@ test.describe('filters', () => {
     await why.locator('summary').click();
     await expect(why).toContainText('Optional skills0 of 1 (0%)');
     await expect(why).toContainText('Nice to have: Kubernetes');
-    await expect(badges.first()).toHaveText('Open to you');
+    await expect(badges.first()).toHaveText('Eligible now');
   });
 
   test('relocation does not depend on the wish to work on site at home', async ({ cv, profile, results }) => {
@@ -175,6 +175,6 @@ test.describe('filters', () => {
     await profile.root.getByRole('textbox', { name: 'Countries you would move to' }).press('Enter');
     await profile.findJobs();
     await expect(results.jobTitled('QA Engineer (m/f/d)').root).toContainText('On-site in Munich');
-    await expect(results.jobTitled('QA Engineer (m/f/d)').badges).toContainText(['Check if open to you', 'On-site']);
+    await expect(results.jobTitled('QA Engineer (m/f/d)').badges).toContainText(['Verification required', 'On-site']);
   });
 });

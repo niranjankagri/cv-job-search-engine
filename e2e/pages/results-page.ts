@@ -87,7 +87,7 @@ export class ResultsPage {
     await this.page.locator('#min-score').fill(String(value));
   }
 
-  async check(name: 'Remote only' | 'Also jobs not open to me' | RegExp, on = true): Promise<void> {
+  async check(name: 'Remote only' | 'Also ineligible jobs' | RegExp, on = true): Promise<void> {
     await this.root.getByRole('checkbox', { name }).setChecked(on);
   }
 

@@ -5,7 +5,8 @@
  */
 import { sourceInfo } from '../../jobs/source-factory';
 import { safeUrl } from '../../jobs/valid-job';
-import { ARRANGEMENT_LABEL } from '../../match/arrangement';
+import { ELIGIBILITY_LABEL } from '../../match/eligibility';
+import { describeScope } from '../../match/work-location';
 import type { StatementStatus } from '../../match/statements';
 import type { Coverage, Reason, RuleResult, ScoredJob } from '../../model/types';
 import {
@@ -24,12 +25,6 @@ const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
   good: 'Good match',
   partial: 'Partial match',
   weak: 'Weak match',
-};
-
-const ELIGIBILITY: Readonly<Record<ScoredJob['eligibility']['status'], string>> = {
-  eligible: 'Open to you',
-  check: 'Check if open to you',
-  ineligible: 'Not open to you',
 };
 
 const ICON: Readonly<Record<Reason['kind'], string>> = { plus: '+', minus: '−', warning: '!', info: '·' };
@@ -93,10 +88,10 @@ const badge = (text: string, css = '', title?: string): HTMLElement =>
 function badges({ result, isNew, applications }: JobCardOptions): Child[] {
   const { eligibility, features } = result;
   const { visa, relocation, arrangement } = features;
-  const topics = eligibility.issues.map((issue) => issue.text).join('\n');
+  const topics = eligibility.issues.map((issue) => issue.text).join('\n') || eligibility.basis.text;
   return [
-    badge(ELIGIBILITY[eligibility.status], `eligibility ${eligibility.status}`, topics || undefined),
-    badge(ARRANGEMENT_LABEL[arrangement.kind], '', arrangement.evidence),
+    badge(ELIGIBILITY_LABEL[eligibility.status], `eligibility ${eligibility.status}`, topics),
+    badge(shorten(describeScope(eligibility.scope, features)), '', arrangement.evidence),
     visa.status !== 'unknown' ? badge(`Visa ${STATEMENT[visa.status]}`, visa.status, visa.evidence[0]) : null,
     relocation.status !== 'unknown'
       ? badge(`Relocation help ${STATEMENT[relocation.status]}`, relocation.status, relocation.evidence[0])
@@ -164,18 +159,15 @@ function breakdown(result: ScoredJob): HTMLElement {
         row('Optional skills', percent(result.preferred)),
       ),
     ),
-    result.eligibility.issues.length
-      ? [
-          h('h4', {}, 'Can you take it?'),
-          h(
-            'ul',
-            {},
-            result.eligibility.issues.map((issue) =>
-              h('li', {}, issue.text, issue.evidence ? h('q', {}, issue.evidence) : null),
-            ),
-          ),
-        ]
-      : null,
+    h('h4', {}, 'Can you take it?'),
+    h('p', {}, ELIGIBILITY_LABEL[result.eligibility.status]),
+    h(
+      'ul',
+      {},
+      (result.eligibility.issues.length ? result.eligibility.issues : [result.eligibility.basis]).map((item) =>
+        h('li', {}, item.text, item.evidence ? h('q', {}, item.evidence) : null),
+      ),
+    ),
     evidence.length ? [h('h4', {}, 'What the posting says'), h('ul', {}, evidence)] : null,
   );
 }
@@ -243,7 +235,7 @@ export function jobCard(options: JobCardOptions): HTMLElement {
       'div',
       { class: 'score', role: 'img', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
       ring,
-      h('span', { class: 'verdict' }, result.blocked ? ELIGIBILITY.ineligible : VERDICT[result.verdict]),
+      h('span', { class: 'verdict' }, result.blocked ? ELIGIBILITY_LABEL.ineligible : VERDICT[result.verdict]),
     ),
     h(
       'div',

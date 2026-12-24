@@ -62,7 +62,7 @@ test.describe('results', () => {
     await cv.useSample('marketing-manager');
     await profile.findJobs();
     await results.setMinScore(0);
-    await results.check('Also jobs not open to me');
+    await results.check('Also ineligible jobs');
     const all = await results.jobs.count();
 
     await results.filterText('berlin');

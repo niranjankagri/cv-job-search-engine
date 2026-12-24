@@ -15,7 +15,7 @@ import { levelOfText, readExperience, type ExperienceDemand } from './experience
 import { parsePlace, placeOfTitle, type Place } from './place';
 import { skillRequirements, type SkillRequirement } from './requirements';
 import { parseSalary, type Salary } from './salary';
-import { readStatements, type Statement, type WorkRight } from './statements';
+import { readHiringLimit, readStatements, type HiringLimit, type Statement, type WorkRight } from './statements';
 import { timeZoneDemand, type TimeZoneDemand } from './time-zones';
 
 export interface LanguageDemand {
@@ -52,7 +52,10 @@ export interface JobFeatures {
   readonly languages: readonly LanguageDemand[];
   /** Language the posting is written in, when it is clearly not English ("German"). */
   readonly writtenIn?: string;
+  /** Where the job is; for a remote job, who may do it. */
   readonly place: Place;
+  /** What the text says about where people must live (remote jobs). */
+  readonly hiringLimit?: HiringLimit;
   /** Title, tags and description in one string, for skills the dictionary does not know. */
   readonly text: string;
 }
@@ -136,9 +139,10 @@ export function jobFeatures(job: Job): JobFeatures {
   const family = roleFamily(job.title, job.description);
   const timeZone = timeZoneDemand(job.description);
   const stated = parsePlace(job.location);
-  // "Remote" or "Anywhere" says less than a title that names the place.
-  const place =
-    (arrangement.kind === 'remote' && (stated.unknown || stated.anywhere) && placeOfTitle(job.title)) || stated;
+  const hiringLimit = arrangement.kind === 'remote' ? readHiringLimit(job.description) : undefined;
+  // "Remote" or "Anywhere" says less than a title or a sentence that names the place.
+  const vague = arrangement.kind === 'remote' && (stated.unknown || stated.anywhere);
+  const place = (vague && (placeOfTitle(job.title) ?? hiringLimit?.place)) || stated;
   const experience = readExperience(job.title, job.description);
   const years = experience?.min;
   const level =
@@ -160,6 +164,7 @@ export function jobFeatures(job: Job): JobFeatures {
     ...(timeZone ? { timeZone } : {}),
     languages: languageDemands(job.description),
     place,
+    ...(hiringLimit ? { hiringLimit } : {}),
     text,
     ...(level ? { level } : {}),
     ...(experience ? { experience } : {}),
