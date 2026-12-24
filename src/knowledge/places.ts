@@ -148,6 +148,14 @@ export const REGION_WORDS: ReadonlyArray<[RegExp, Region[] | 'anywhere']> = [
   [/\b(africa)\b/i, ['africa']],
 ];
 
+/** Names for a few countries together, as postings use them. */
+export const COUNTRY_GROUPS: ReadonlyArray<[RegExp, readonly string[]]> = [
+  [/\b(ANZ)\b/, ['AU', 'NZ']],
+  [/\b(DACH)\b/i, ['DE', 'AT', 'CH']],
+  [/\b(Benelux)\b/i, ['BE', 'NL', 'LU']],
+  [/\b(Nordics|Nordic countries)\b/i, ['DK', 'SE', 'NO', 'FI', 'IS']],
+];
+
 /**
  * US states in a location ("Centennial, CO", "Field - New Jersey"). Left out because they mean something else more
  * often: Georgia (the country), and the codes IN and DE (India, Germany).

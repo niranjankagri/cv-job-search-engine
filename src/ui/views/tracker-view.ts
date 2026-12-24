@@ -1,12 +1,14 @@
 /** Application Tracker: every application as a table or a board, with reminders, own entries and export. */
 import { APPLICATION_DATASETS, type ApplicationDatasetId } from '../../insights/datasets';
 import type { AppState } from '../../app/store';
+import { isExpired } from '../../jobs/valid-job';
 import { RANGES, startedWithin, type Range } from '../../insights/statistics';
 import {
   APPLICATION_STATUSES,
   isClosed,
   reminders,
   STATUS_LABEL,
+  wasSent,
   type Application,
   type ApplicationStatus,
 } from '../../tracker/application';
@@ -94,7 +96,9 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
               ? `Interview ${dateText(interview)}`
               : a.followUpOn && !isClosed(a.status)
                 ? `Follow up ${dateText(a.followUpOn)}`
-                : '';
+                : !wasSent(a) && !isClosed(a.status) && isExpired(a.job, now())
+                  ? 'Closed for applications'
+                  : '';
             return h(
               'tr',
               { 'data-testid': 'application' },

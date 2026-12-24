@@ -153,7 +153,7 @@ export function jobFeatures(job: Job): JobFeatures {
   const stated = parsePlace(job.location);
   const hiringLimit = arrangement.kind === 'remote' ? readHiringLimit(job.description) : undefined;
   // "Remote" or "Anywhere" says less than a title or a sentence that names the place.
-  const vague = arrangement.kind === 'remote' && (stated.unknown || stated.anywhere);
+  const vague = stated.unknown || (arrangement.kind === 'remote' && stated.anywhere);
   const place = (vague && (placeOfTitle(job.title) ?? hiringLimit?.place)) || stated;
   const experience = readExperience(job.title, job.description);
   const years = experience?.min;

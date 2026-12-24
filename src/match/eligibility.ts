@@ -121,10 +121,14 @@ function languageIssues(features: JobFeatures, profile: Profile): EligibilityIss
 }
 
 /** Questions about where the person must live that the posting leaves open or answers twice. */
-function placeIssues(features: JobFeatures, profile: Profile, scope: WorkScope): EligibilityIssue[] {
+function placeIssues(job: Job, features: JobFeatures, profile: Profile, scope: WorkScope): EligibilityIssue[] {
   const { place, hiringLimit } = features;
   if (scope === 'unstated')
     return [{ topic: 'place', kind: 'check', text: 'Does not say from which countries it can be done' }];
+  if ((scope === 'hybrid' || scope === 'onsite') && countriesOf(job, features).size === 0) {
+    const where = job.location ? `"${job.location}"` : 'the posting';
+    return [{ topic: 'place', kind: 'check', text: `The country of the workplace is not clear from ${where}` }];
+  }
   if (!profile.countryCode) {
     return place.anywhere || place.unknown
       ? []
@@ -194,7 +198,7 @@ export function judgeEligibility(
           ...(remote && hiringLimit ? { evidence: hiringLimit.evidence } : {}),
         },
       ]
-    : placeIssues(features, profile, scope);
+    : placeIssues(job, features, profile, scope);
   const permission = permissionIssues(features, profile, abroad, there);
   const issues = [
     ...closed,

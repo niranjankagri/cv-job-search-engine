@@ -4,7 +4,7 @@
  * "Worldwide" / "Anywhere" -> open to all; "" or something unknown -> unknown.
  */
 import { cityMatcher, countryCodeOf, countryMatcher } from '../knowledge';
-import { countryByCode, REGION_WORDS, US_STATE, type Region } from '../knowledge/places';
+import { countryByCode, COUNTRY_GROUPS, REGION_WORDS, US_STATE, type Region } from '../knowledge/places';
 
 export interface Place {
   readonly anywhere: boolean;
@@ -29,6 +29,7 @@ export function parsePlace(text: string): Place {
     city ??= name;
     countries.add(code);
   }
+  for (const [regex, codes] of COUNTRY_GROUPS) if (regex.test(text)) codes.forEach((code) => countries.add(code));
   if (countries.size === 0 && US_STATE.test(text)) countries.add('US');
   for (const [regex, value] of REGION_WORDS) {
     if (!regex.test(text)) continue;
@@ -54,6 +55,7 @@ export function placeOfTitle(title: string): Place | undefined {
     const named =
       countryMatcher().canonicalName(text) !== undefined ||
       isWhole(US_STATE.exec(text)) ||
+      COUNTRY_GROUPS.some(([regex]) => isWhole(regex.exec(text))) ||
       REGION_WORDS.some(([regex, value]) => value !== 'anywhere' && isWhole(regex.exec(text)));
     if (named) return parsePlace(text);
   }

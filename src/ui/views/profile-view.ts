@@ -216,7 +216,7 @@ const siteAccess = (): HTMLElement =>
     ),
     h(
       'table',
-      { class: 'report-table' },
+      { class: 'report-table site-table' },
       h(
         'thead',
         {},
