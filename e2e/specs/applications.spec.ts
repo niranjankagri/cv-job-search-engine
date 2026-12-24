@@ -112,4 +112,45 @@ test.describe('application tracker', () => {
     await page.getByLabel('Board', { exact: true }).selectOption({ label: 'Remotive' });
     await expect(tile('discovered')).toHaveText('3');
   });
+
+  test('a dashboard number opens exactly its jobs, and the earlier filters come back @mobile', async ({
+    cv,
+    profile,
+    results,
+    app,
+    page,
+  }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    await results.filterText('zzz');
+    await expect(results.empty).toBeVisible();
+    for (const id of ['discovered', 'eligible', 'check', 'ineligible', 'strong']) {
+      await app.open('Dashboard');
+      const tile = page.getByTestId(`tile-${id}`);
+      const value = await tile.locator('.tile-value').textContent();
+      const label = (await tile.locator('.tile-label').textContent()) ?? '';
+      await tile.click();
+      await expect(page.getByTestId('dataset')).toContainText(label);
+      await expect(results.count).toContainText(new RegExp(`^${value} of `));
+      await expect(results.jobs).toHaveCount(Math.min(25, Number(value)));
+    }
+    await page.getByTestId('restore-filters').click();
+    await expect(results.empty).toBeVisible();
+    await expect(page.getByTestId('dataset')).toHaveCount(0);
+  });
+
+  test('the applications behind a number open in the tracker', async ({ cv, profile, results, app, page, tracker }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    await results.job(0).status.selectOption({ label: 'Applied' });
+    await results.job(1).status.selectOption({ label: 'Preparing application' });
+    await app.open('Dashboard');
+    await page.getByTestId('tile-sent').click();
+    await expect(tracker.applications).toHaveCount(1);
+    await expect(page.getByTestId('application-count')).toContainText('1 of 2 applications');
+    await page.getByRole('button', { name: 'Show all' }).click();
+    await expect(tracker.applications).toHaveCount(2);
+  });
 });

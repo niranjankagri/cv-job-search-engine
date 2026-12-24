@@ -358,6 +358,9 @@ export function filterPanel(controller: Controller): FilterPanel {
       ),
     );
     if (last && last.filters.posted !== filters.posted) rebuildGrid('f-posted');
+    // Opened from the dashboard, or brought back: every field may have changed.
+    if (last && (last.filters.dataset !== filters.dataset || last.previousFilters !== next.previousFilters))
+      rebuildGrid();
     last = next;
   };
   /** The fields show the filters as they were when built: after a change from outside they are made again. */

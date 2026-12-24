@@ -1,5 +1,12 @@
 /** Dashboard: where the search stands, counted from the user's own searches and applications. */
-import type { AppState } from '../../app/store';
+import {
+  APPLICATION_DATASETS,
+  JOB_DATASETS,
+  type ApplicationDatasetId,
+  type JobDatasetId,
+} from '../../insights/datasets';
+import { datasetFilters, type Filters } from '../../app/filters';
+import { visibleResults, type AppState } from '../../app/store';
 import type { SourceId } from '../../model/types';
 import { sourceInfo } from '../../jobs/source-factory';
 import {
@@ -12,7 +19,6 @@ import {
   RANGES,
   relevant,
   scoreDistribution,
-  seenWithin,
   skillDemand,
   skillGaps,
   startedWithin,
@@ -42,10 +48,13 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
   const body = h('div', {});
 
   const show = (state: AppState) => {
-    const inRange = seenWithin(state.results, state.seen, range, now());
-    const results = inRange.filter(
-      (r) => (!source || r.job.source === source) && (!onlyOpen || !r.blocked) && !r.excluded,
-    );
+    /** What the choices above the numbers mean for a list: the lists behind the numbers get the same. */
+    const selection: Partial<Filters> = {
+      found: range,
+      sources: source ? [source] : [],
+      showBlocked: !onlyOpen,
+    };
+    const results = visibleResults({ ...state, filters: datasetFilters('discovered', selection) }, now());
     const applications = startedWithin(state.applications, range, now());
     const numbers = overview({ results, saved: state.saved, applications, fresh: state.fresh });
     const steps = funnel(applications);
@@ -53,15 +62,17 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
     const gaps = skillGaps(results).slice(0, 8);
     const sources = [...new Set(state.results.map((r) => r.job.source))];
 
-    const tile = (label: string, value: number, go: () => void, id: string) =>
+    const tile = (label: string, value: number, go: () => void, id: string, css = '') =>
       h(
         'button',
-        { type: 'button', class: 'tile', 'data-testid': `tile-${id}`, onclick: go },
+        { type: 'button', class: `tile ${css}`, 'data-testid': `tile-${id}`, onclick: go },
         h('span', { class: 'tile-value' }, value),
         h('span', { class: 'tile-label' }, label),
       );
-    const jobs = () => controller.goTo('results');
-    const tracker = () => controller.goTo('tracker');
+    const jobTile = (id: JobDatasetId) =>
+      tile(JOB_DATASETS[id].label, numbers[id], () => controller.search.openDataset(id, selection), id, id);
+    const applicationTile = (id: ApplicationDatasetId, testId: string = id) =>
+      tile(APPLICATION_DATASETS[id].label, numbers[id], () => controller.openApplications(id, range), testId);
 
     mount(
       body,
@@ -84,7 +95,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
             document.getElementById('d-source')?.focus();
           },
         ),
-        checkbox('d-open', 'Only jobs open to me', onlyOpen, (on) => {
+        checkbox('d-open', 'Leave out ineligible jobs', onlyOpen, (on) => {
           onlyOpen = on;
           show(controller.store.get());
           document.getElementById('d-open')?.focus();
@@ -93,16 +104,30 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
       h(
         'div',
         { class: 'tiles' },
-        tile('Jobs found', numbers.discovered, jobs, 'discovered'),
-        tile('Open to you', numbers.eligible, jobs, 'eligible'),
-        tile('Strong matches', numbers.strong, jobs, 'strong'),
-        tile('New since the search before', numbers.fresh, jobs, 'fresh'),
+        jobTile('discovered'),
+        jobTile('eligible'),
+        jobTile('strong'),
+        jobTile('fresh'),
         tile('Saved', numbers.saved, () => controller.goTo('saved'), 'saved'),
-        tile('Applications sent', numbers.sent, tracker, 'sent'),
-        tile('Interviews scheduled', numbers.interviews, tracker, 'interviews'),
-        tile('Offers', numbers.offers, tracker, 'offers'),
-        tile('Rejected', numbers.rejected, tracker, 'rejected'),
-        tile('Follow-ups planned', numbers.followUps, tracker, 'follow-ups'),
+      ),
+      h('h3', { class: 'group-title' }, 'Can you take the others?'),
+      h(
+        'div',
+        { class: 'tiles' },
+        jobTile('relocation'),
+        jobTile('sponsorship'),
+        jobTile('check'),
+        jobTile('ineligible'),
+      ),
+      h('h3', { class: 'group-title' }, 'Applications'),
+      h(
+        'div',
+        { class: 'tiles' },
+        applicationTile('sent'),
+        applicationTile('interviews'),
+        applicationTile('offers'),
+        applicationTile('rejected'),
+        applicationTile('followUps', 'follow-ups'),
       ),
       reminderList(reminders(state.applications, now()), controller),
       h('h3', { class: 'group-title' }, 'Your applications'),
@@ -160,7 +185,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
                   return own ? `${own.good} good, average ${own.averageScore}` : '';
                 },
               }),
-              '"Good" means a score of 50 or more and open to you.',
+              '"Good" means a score of 50 or more and not ruled out for you.',
             ),
             card(
               'Skills asked for most',
@@ -169,7 +194,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
                     total: relevant(results).length,
                   })
                 : none('No jobs in your field yet.'),
-              'In jobs that are open to you and in your field.',
+              'In jobs in your field that are not ruled out for you.',
             ),
             card(
               'What to learn next',

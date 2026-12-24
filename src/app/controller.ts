@@ -8,6 +8,7 @@ import { askAssistant, type AssistantResult, type AssistantTask, type TextAssist
 import { parseProfile } from '../cv/profile-parser';
 import { extractText } from '../cv/text-extractor';
 import { keyValueCache, type ResponseCache } from '../jobs/cache';
+import type { Range } from '../insights/statistics';
 import type { HttpClient } from '../jobs/http';
 import type { ServerInfo } from '../jobs/relay';
 import { Scorer } from '../match/scorer';
@@ -22,6 +23,7 @@ import { RESUME_DRAFT, ResumeActions, targetOf } from './actions/resume-actions'
 import { SearchActions } from './actions/search-actions';
 import { TrackerActions } from './actions/tracker-actions';
 import { CURRENT_CV, DocumentStore, type StoredDocument } from './documents';
+import type { ApplicationDatasetId } from '../insights/datasets';
 import type { Filters } from './filters';
 import type { AppStorage } from './storage';
 import { Store, type AppState, type Step } from './store';
@@ -49,10 +51,12 @@ export interface ControllerDeps {
 export function initialState(storage: AppStorage): AppState {
   const profile = storage.load('profile');
   const searchedAt = storage.load('searchedAt');
+  const previousFilters = storage.load('previousFilters');
   return {
     step: profile ? 'profile' : 'cv',
     ...(profile ? { profile } : {}),
     ...(searchedAt ? { searchedAt } : {}),
+    ...(previousFilters ? { previousFilters } : {}),
     profiles: storage.load('profiles'),
     sources: storage.load('sources'),
     companies: storage.load('companies'),
@@ -277,7 +281,16 @@ export class Controller {
   // ---- Pages and messages ----
 
   goTo(step: Step): void {
-    this.store.update({ step, status: { kind: 'idle', message: '' } });
+    this.store.update({ step, applicationSet: undefined, status: { kind: 'idle', message: '' } });
+  }
+
+  /** Opens the applications behind a dashboard number. */
+  openApplications(id: ApplicationDatasetId, range: Range): void {
+    this.store.update({
+      step: 'tracker',
+      applicationSet: { id, range },
+      status: { kind: 'idle', message: '' },
+    });
   }
 
   forgetEverything(): void {

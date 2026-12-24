@@ -2,12 +2,13 @@
  * Numbers for the dashboard, all counted from the user's own searches and applications. Pure functions: what is not
  * known is left out or named "Not given", never estimated.
  */
+import { APPLICATION_DATASETS, JOB_DATASETS, type ApplicationDatasetId, type JobDatasetId } from './datasets';
 import { countryByCode } from '../knowledge/places';
 import { ARRANGEMENT_LABEL, type ArrangementKind } from '../match/arrangement';
 import { countriesOf } from '../match/eligibility';
 import type { Job, ScoredJob } from '../model/types';
 import { sourceInfo } from '../jobs/source-factory';
-import { day, everHad, wasSent, type Application, type Applications } from '../tracker/application';
+import { day, everHad, wasSent, type Applications } from '../tracker/application';
 
 export interface Count {
   readonly label: string;
@@ -29,18 +30,7 @@ export function top(counts: readonly Count[], max: number): Count[] {
   return [...counts.slice(0, max - 1), { label: 'Other', count: rest }];
 }
 
-export interface Overview {
-  readonly discovered: number;
-  readonly eligible: number;
-  readonly strong: number;
-  readonly fresh: number;
-  readonly saved: number;
-  readonly sent: number;
-  readonly interviews: number;
-  readonly offers: number;
-  readonly rejected: number;
-  readonly followUps: number;
-}
+export type Overview = Readonly<Record<JobDatasetId | ApplicationDatasetId | 'saved', number>>;
 
 export interface OverviewInput {
   readonly results: readonly ScoredJob[];
@@ -53,19 +43,12 @@ export interface OverviewInput {
 export function overview({ results, saved, applications, fresh }: OverviewInput): Overview {
   const usable = results.filter((r) => !r.excluded);
   const list = Object.values(applications);
-  const count = (keep: (application: Application) => boolean) => list.filter(keep).length;
-  return {
-    discovered: usable.length,
-    eligible: usable.filter((r) => !r.blocked).length,
-    strong: usable.filter((r) => !r.blocked && r.verdict === 'strong').length,
-    fresh: usable.filter((r) => fresh.has(r.job.id)).length,
-    saved: Object.keys(saved).length,
-    sent: count(wasSent),
-    interviews: count((a) => a.status === 'interview-scheduled'),
-    offers: count((a) => everHad(a, 'offer', 'accepted')),
-    rejected: count((a) => a.status === 'rejected'),
-    followUps: count((a) => !!a.followUpOn && !['accepted', 'rejected', 'withdrawn', 'archived'].includes(a.status)),
-  };
+  const counts = [
+    ...Object.entries(JOB_DATASETS).map(([id, { keep }]) => [id, usable.filter((r) => keep(r, fresh)).length]),
+    ...Object.entries(APPLICATION_DATASETS).map(([id, { keep }]) => [id, list.filter(keep).length]),
+    ['saved', Object.keys(saved).length],
+  ];
+  return Object.fromEntries(counts) as Overview;
 }
 
 /** Ten-point groups, 0-9 to 90-100. */

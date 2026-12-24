@@ -4,6 +4,7 @@
  * Every filter is one rule in FILTER_RULES: when it is active, what it lets through, how its chip reads and how to
  * switch it off. The list, the chips and "Clear all" work from the same rules, so they cannot disagree.
  */
+import { RANGES, seenWithin, type Range } from '../insights/statistics';
 import type { Level } from '../knowledge/titles';
 import { countryByCode } from '../knowledge/places';
 import { ARRANGEMENT_LABEL, type ArrangementKind } from '../match/arrangement';
@@ -13,6 +14,8 @@ import { placeIncludes } from '../match/place';
 import type { Job, ScoredJob, SourceId } from '../model/types';
 import { sourceInfo } from '../jobs/source-factory';
 import { STATUS_LABEL, wasSent, type Applications, type ApplicationStatus } from '../tracker/application';
+
+import { JOB_DATASETS, type JobDatasetId } from '../insights/datasets';
 
 export const SORTS = {
   score: 'Best match',
@@ -36,6 +39,10 @@ export const POSTED = {
 export type Posted = keyof typeof POSTED;
 
 export interface Filters {
+  /** A group of jobs opened from the dashboard. */
+  readonly dataset: JobDatasetId | '';
+  /** Only jobs first seen within this time. */
+  readonly found: Range;
   readonly minScore: number;
   readonly maxScore: number;
   readonly remoteOnly: boolean;
@@ -88,6 +95,8 @@ export interface Filters {
 }
 
 export const DEFAULT_FILTERS: Filters = {
+  dataset: '',
+  found: 'all',
   minScore: 30,
   maxScore: 100,
   remoteOnly: false,
@@ -144,6 +153,8 @@ export function readFilters(value: unknown): Filters {
   const filters = Object.fromEntries(entries) as unknown as Filters;
   return {
     ...filters,
+    ...(filters.dataset in JOB_DATASETS ? {} : { dataset: DEFAULT_FILTERS.dataset }),
+    ...(filters.found in RANGES ? {} : { found: DEFAULT_FILTERS.found }),
     ...(filters.sort in SORTS ? {} : { sort: DEFAULT_FILTERS.sort }),
     ...(filters.posted in POSTED ? {} : { posted: DEFAULT_FILTERS.posted }),
   };
@@ -155,7 +166,26 @@ export interface FilterContext {
   readonly applications: Applications;
   readonly dismissed: readonly string[];
   readonly now: Date;
+  /** Jobs the last search found for the first time, and when each job was first seen. */
+  readonly fresh?: ReadonlySet<string>;
+  readonly seen?: Readonly<Record<string, string>>;
 }
+
+/** Exactly the jobs of a dashboard number: nothing else that was set before may hide any of them. */
+export const datasetFilters = (dataset: JobDatasetId, change: Partial<Filters> = {}): Filters => ({
+  ...DEFAULT_FILTERS,
+  minScore: 0,
+  showBlocked: true,
+  hideRejected: false,
+  hideDismissed: false,
+  dataset,
+  ...change,
+});
+
+/** Something is hidden or chosen that a fresh start would not hide or choose. The order of the list does not count. */
+export const isNarrowed = (filters: Filters): boolean =>
+  JSON.stringify({ ...filters, sort: '', savedOnly: false }) !==
+  JSON.stringify({ ...DEFAULT_FILTERS, sort: '', savedOnly: false });
 
 interface FilterRule {
   /** Text of the chip while the filter is active, otherwise undefined. */
@@ -194,6 +224,16 @@ function postedWithin({ job }: ScoredJob, f: Filters, now: Date): boolean {
 }
 
 export const FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  dataset: {
+    chip: (f) => (f.dataset ? JOB_DATASETS[f.dataset].label : undefined),
+    keep: (r, { filters, fresh }) => !filters.dataset || JOB_DATASETS[filters.dataset].keep(r, fresh ?? new Set()),
+    clear: { dataset: '' },
+  },
+  found: {
+    chip: (f) => (f.found === 'all' ? undefined : `Found: ${RANGES[f.found].toLowerCase()}`),
+    keep: (r, { filters, seen, now }) => seenWithin([r], seen ?? {}, filters.found, now).length > 0,
+    clear: { found: 'all' },
+  },
   maxScore: {
     chip: (f) => (f.maxScore < 100 ? `Score up to ${f.maxScore}` : undefined),
     keep: (r, { filters }) => r.score <= filters.maxScore,

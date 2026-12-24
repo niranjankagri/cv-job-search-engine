@@ -166,8 +166,8 @@ function breakdown(result: ScoredJob): HTMLElement {
         {},
         row('Overall', `${result.score}%`),
         row('Professional match', `${indicators.professional}%`, 'Skills, role, responsibilities and industry'),
-        row('Required skills covered', percent(result.mandatory)),
-        row('Optional skills covered', percent(result.preferred)),
+        row('Required skills', percent(result.mandatory)),
+        row('Optional skills', percent(result.preferred)),
         row('Experience', EXPERIENCE_LABEL[indicators.experience]),
         row('Eligibility', ELIGIBILITY_LABEL[result.eligibility.status]),
         row(

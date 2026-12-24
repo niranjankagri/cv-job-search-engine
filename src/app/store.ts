@@ -13,6 +13,8 @@ import type { TailoredResume } from '../resume/tailor';
 import type { TemplateId } from '../resume/templates';
 import type { Applications } from '../tracker/application';
 import type { StoredDocument } from './documents';
+import type { ApplicationDatasetId } from '../insights/datasets';
+import type { Range } from '../insights/statistics';
 import { hiddenCheck, sortResults, type FilterContext, type Filters, type HiddenBy } from './filters';
 import type { Settings } from './settings';
 import type { InterviewNotes, NamedProfile, SearchPreset, SeenJobs } from './storage';
@@ -93,6 +95,10 @@ export interface AppState {
   readonly results: readonly ScoredJob[];
   readonly outcomes: readonly SourceOutcome[];
   readonly filters: Filters;
+  /** The filters before a dashboard number was opened or the filters were cleared, to go back to. */
+  readonly previousFilters?: Filters;
+  /** Applications opened from the dashboard. */
+  readonly applicationSet?: { readonly id: ApplicationDatasetId; readonly range: Range };
   readonly presets: readonly SearchPreset[];
   readonly saved: Readonly<Record<string, Job>>;
   readonly dismissed: readonly string[];
@@ -155,6 +161,8 @@ const contextOf = (state: AppState, now: Date): FilterContext => ({
   saved: state.saved,
   applications: state.applications,
   dismissed: state.dismissed,
+  fresh: state.fresh,
+  seen: state.seen,
   now,
 });
 

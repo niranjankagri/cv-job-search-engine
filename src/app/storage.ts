@@ -127,6 +127,10 @@ const SLOTS = {
   companies: { read: listOf(isCompany), empty: [] as CompanyBoard[] },
   settings: { read: readSettings as Reader<Settings>, empty: DEFAULT_SETTINGS },
   filters: { read: readFilters as Reader<Filters>, empty: DEFAULT_FILTERS },
+  previousFilters: {
+    read: ((v) => (isObject(v) ? readFilters(v) : undefined)) as Reader<Filters>,
+    empty: undefined as Filters | undefined,
+  },
   presets: {
     read: ((v) =>
       Array.isArray(v)

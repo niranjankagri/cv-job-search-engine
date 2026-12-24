@@ -11,7 +11,8 @@ import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../
 import type { JobSource, SearchQuery } from '../../jobs/sources/source';
 import type { Scorer } from '../../match/scorer';
 import type { BoardId, CompanyBoard, Profile } from '../../model/types';
-import { DEFAULT_FILTERS, type Filters } from '../filters';
+import type { JobDatasetId } from '../../insights/datasets';
+import { datasetFilters, DEFAULT_FILTERS, isNarrowed, type Filters } from '../filters';
 import type { SeenJobs } from '../storage';
 import { keep, newId, type ActionContext } from './context';
 
@@ -181,7 +182,11 @@ export class SearchActions {
     });
     // The user may have started a search in the meantime.
     if (result.jobs.length === 0 || store.get().search || store.get().jobs.length > 0) return;
-    store.update({ jobs: result.jobs, outcomes: result.outcomes.filter((o) => !o.error) });
+    // The same jobs are "new" as before the reload: those first seen in the last search, unless it was the only one.
+    const { seen } = store.get();
+    const first = Object.values(seen).every((at) => at === searchedAt);
+    const fresh = new Set(first ? [] : Object.keys(seen).filter((id) => seen[id] === searchedAt));
+    store.update({ jobs: result.jobs, fresh, outcomes: result.outcomes.filter((o) => !o.error) });
     this.rescore();
   }
 
@@ -230,7 +235,31 @@ export class SearchActions {
 
   clearFilters(): void {
     const { sort, savedOnly } = this.context.store.get().filters;
+    this.remindOfFilters();
     keep(this.context, 'filters', { ...DEFAULT_FILTERS, sort, savedOnly });
+  }
+
+  /** Shows exactly the jobs of a dashboard number. The search that was on the page can be brought back. */
+  openDataset(id: JobDatasetId, change: Partial<Filters> = {}): void {
+    const { sort } = this.context.store.get().filters;
+    this.remindOfFilters();
+    keep(this.context, 'filters', datasetFilters(id, { sort, ...change }));
+    this.context.goTo('results');
+  }
+
+  /** Back to the filters from before `openDataset` or `clearFilters`. */
+  restoreFilters(): void {
+    const { previousFilters, filters } = this.context.store.get();
+    if (!previousFilters) return;
+    keep(this.context, 'filters', { ...previousFilters, sort: filters.sort });
+    keep(this.context, 'previousFilters', undefined);
+  }
+
+  /** From one dashboard number to the next the search before both stays the one to go back to. */
+  private remindOfFilters(): void {
+    const { filters } = this.context.store.get();
+    if (filters.dataset) return;
+    keep(this.context, 'previousFilters', isNarrowed(filters) || filters.savedOnly ? filters : undefined);
   }
 
   savePreset(name: string): void {

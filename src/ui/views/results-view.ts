@@ -1,5 +1,6 @@
 /** Discover Jobs: how the search is going, the filters, the ranked jobs, and below them links to other job sites. */
 import { filterResults, type AppState } from '../../app/store';
+import { JOB_DATASETS } from '../../insights/datasets';
 import type { HiddenBy } from '../../app/filters';
 import { countryByCode } from '../../knowledge/places';
 import { emptyState, skeletons } from '../components/empty';
@@ -19,7 +20,7 @@ function profileSummary(state: AppState): string {
 
 const HIDDEN_TEXT: Readonly<Record<HiddenBy, string>> = {
   'below-score': 'below your minimum score',
-  'not-open': 'not open to you',
+  'not-open': 'ineligible',
   filter: 'left out by your filters',
   dismissed: 'dismissed or rejected',
   'excluded-word': 'with a word you excluded',
@@ -39,6 +40,7 @@ export const resultsView: ViewFactory = (context) => {
   const summary = h('p', { class: 'count', role: 'status', 'data-testid': 'result-count' });
   const notes = h('div', {});
   const web = h('div', {});
+  const origin = h('div', {});
 
   const element = h(
     'section',
@@ -48,6 +50,7 @@ export const resultsView: ViewFactory = (context) => {
     tools,
     boards,
     panel.element,
+    origin,
     summary,
     notes,
     h('div', { class: 'results', 'data-testid': 'results' }, list.element),
@@ -119,11 +122,18 @@ export const resultsView: ViewFactory = (context) => {
   /** Why there is nothing to see: each case needs another step. */
   const nothing = (s: AppState): Child => {
     if (s.search) return skeletons(4);
+    if (s.filters.dataset) {
+      return emptyState(
+        `Nothing in "${JOB_DATASETS[s.filters.dataset].label}"`,
+        'The dashboard counts these jobs. They change with the next search, or when you edit your profile.',
+        button('Back to the dashboard', () => controller.goTo('dashboard')),
+      );
+    }
     if (s.filters.savedOnly) return emptyState('No saved jobs yet', 'Use "Save" on a job to keep it here.');
     if (s.results.length > 0) {
       return emptyState(
         'No jobs match your filters.',
-        'Try a lower minimum score, or show the jobs that are not open to you. The free boards are strongest for remote, tech, marketing, sales and support roles; for other fields, try the big job sites below.',
+        'Try a lower minimum score, or show the ineligible jobs too. The free boards are strongest for remote, tech, marketing, sales and support roles; for other fields, try the big job sites below.',
         button('Clear all filters', () => controller.search.clearFilters()),
       );
     }
@@ -157,11 +167,38 @@ export const resultsView: ViewFactory = (context) => {
     list.show(s, visible);
   };
 
+  /** The list was opened from the dashboard, or cleared: say so, and offer the way back. */
+  const showOrigin = ({ filters, previousFilters }: AppState) => {
+    const back = previousFilters
+      ? button('Back to my previous filters', () => controller.search.restoreFilters(), {
+          css: 'link',
+          'data-testid': 'restore-filters',
+        })
+      : null;
+    const everything = button('Show all my matches', () => controller.search.clearFilters(), { css: 'link' });
+    mount(
+      origin,
+      filters.dataset
+        ? h(
+            'p',
+            { class: 'origin', 'data-testid': 'dataset' },
+            'From the dashboard: ',
+            h('strong', {}, JOB_DATASETS[filters.dataset].label),
+            '. ',
+            back ?? everything,
+          )
+        : back
+          ? h('p', { class: 'origin' }, back)
+          : null,
+    );
+  };
+
   const showWeb = () => mount(web, webSearchPanel(controller));
 
   showTools(state);
   showBoards(state);
   showList(state);
+  showOrigin(state);
   showWeb();
 
   return {
@@ -169,6 +206,7 @@ export const resultsView: ViewFactory = (context) => {
     update: (s, before) => {
       if (changed(s, before, 'filters')) list.resetLength();
       if (changed(s, before, 'search', 'jobs', 'settings', 'searchedAt', 'profile')) showTools(s);
+      if (changed(s, before, 'filters', 'previousFilters')) showOrigin(s);
       if (changed(s, before, 'outcomes', 'search')) showBoards(s);
       if (changed(s, before, 'filters', 'presets', 'saved')) panel.update(s);
       if (

@@ -155,6 +155,8 @@ describe('active filters', () => {
     const all: Filters = {
       ...DEFAULT_FILTERS,
       maxScore: 80,
+      dataset: 'strong',
+      found: '7',
       remoteOnly: true,
       eligibleNow: true,
       showCheck: false,

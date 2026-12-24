@@ -51,9 +51,14 @@ describe('dashboard numbers', () => {
     const results = score(...jobs);
     const saved = { [jobs[0]!.id]: jobs[0]! };
     const numbers = overview({ results, saved, applications, fresh: new Set([jobs[1]!.id]) });
+    const withStatus = (status: string) => results.filter((r) => r.eligibility.status === status).length;
     expect(numbers).toEqual({
       discovered: 4,
-      eligible: results.filter((r) => !r.blocked).length,
+      eligible: withStatus('eligible'),
+      relocation: withStatus('relocation'),
+      sponsorship: withStatus('sponsorship'),
+      check: withStatus('check'),
+      ineligible: withStatus('ineligible'),
       strong: results.filter((r) => !r.blocked && r.score >= 70).length,
       fresh: 1,
       saved: 1,
@@ -63,7 +68,9 @@ describe('dashboard numbers', () => {
       rejected: 1,
       followUps: 1,
     });
-    expect(numbers.eligible).toBe(2);
+    const { eligible, relocation, sponsorship, check, ineligible } = numbers;
+    expect(eligible + relocation + sponsorship + check + ineligible).toBe(numbers.discovered);
+    expect(numbers.discovered - ineligible).toBe(2);
   });
 
   it('every job is in exactly one score group and one arrangement', () => {
