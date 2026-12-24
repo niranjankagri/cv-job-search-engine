@@ -8,6 +8,7 @@ import type { Level } from '../knowledge/titles';
 import type { Eligibility } from '../match/eligibility';
 import type { ArrangementKind } from '../match/arrangement';
 import type { EmploymentType } from '../match/employment';
+import type { UnitResult } from '../match/coverage';
 import type { JobFeatures } from '../match/job-features';
 
 /** Where a skill in the profile came from: shown in the profile editor so the user knows what to check. */
@@ -180,12 +181,16 @@ export interface ScoredJob {
   readonly verdict: Verdict;
   readonly blocked: boolean;
   readonly excluded: boolean;
+  /** Named in the posting and in the profile. */
   readonly matchedSkills: readonly string[];
+  /** What is asked for and not met, as the posting means it ("Java or Ruby"). The other lists of missing skills too. */
   readonly missingSkills: readonly string[];
   readonly reasons: readonly Reason[];
   readonly breakdown: readonly RuleResult[];
   /** Can the person take the job? Separate from the score, which says how well it fits. */
   readonly eligibility: Eligibility;
+  /** Every requirement and whether it is met. */
+  readonly requirements: readonly UnitResult[];
   readonly mandatory: Coverage;
   readonly preferred: Coverage;
   readonly missingMandatory: readonly string[];

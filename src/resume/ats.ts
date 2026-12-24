@@ -9,7 +9,9 @@ import { findIntervals, hasDateRange } from '../cv/experience-dates';
 import { isAchievement } from '../cv/cv-details';
 import { headingKind } from '../cv/sections';
 import { titleSimilarity } from '../match/rules/title-rule';
-import { matchReport, type JobTarget, type Requirement } from './requirement';
+import { unitLabel, type UnitResult } from '../match/coverage';
+import type { Necessity } from '../match/requirements';
+import { labelIn, matchReport, type JobTarget, type Requirement } from './requirement';
 import { filledSections, resumeToText, type Resume } from './resume';
 
 export interface AtsCategory {
@@ -45,9 +47,13 @@ const workLines = (resume: Resume) =>
     .filter((s) => s.kind === 'experience' || s.kind === 'projects')
     .flatMap((s) => s.lines);
 
-function keywords(asked: readonly string[], have: ReadonlySet<string>, kind: string): Findings | undefined {
+function keywords(
+  asked: readonly UnitResult[],
+  label: (result: UnitResult) => string,
+  kind: string,
+): Findings | undefined {
   if (asked.length === 0) return undefined;
-  const missing = asked.filter((skill) => !have.has(skill));
+  const missing = asked.filter((r) => !r.met).map(label);
   return {
     score: share(asked.length - missing.length, asked.length),
     good:
@@ -170,15 +176,14 @@ function readability(resume: Resume): Findings {
 
 export function atsReport(resume: Resume, requirement: Requirement, target: JobTarget, now: Date): AtsReport {
   const match = matchReport(requirement, resume);
-  const label = new Map(requirement.skills.map((s) => [s.name, s.label]));
+  const word = labelIn(requirement);
+  const label = ({ unit }: UnitResult) => unitLabel(unit, word);
   const shown = new Set([...match.proven, ...match.listedOnly].map((s) => s.label));
-  const by = (...necessity: string[]) =>
-    requirement.skills
-      .filter((s) => necessity.includes(requirement.necessity[s.name] ?? 'mentioned'))
-      .map((s) => label.get(s.name) ?? s.name);
+  const by = (...necessity: Necessity[]) => match.requirements.filter((r) => necessity.includes(r.unit.necessity));
   // A posting that never says "required" still has its keywords.
-  const mandatory = by('mandatory').length > 0 ? by('mandatory') : by('mentioned');
-  const others = by('mandatory').length > 0 ? by('mentioned', 'preferred') : by('preferred');
+  const saysRequired = by('mandatory').length > 0;
+  const mandatory = saysRequired ? by('mandatory') : by('mentioned');
+  const others = saysRequired ? by('mentioned', 'preferred') : by('preferred');
   const proven = match.proven.map((s) => s.label);
 
   const role = (): Findings | undefined => {
@@ -206,11 +211,11 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
   const all: ReadonlyArray<[id: string, label: string, weight: number, findings: Findings | undefined]> = [
     [
       'mandatory',
-      by('mandatory').length > 0 ? 'Required keywords' : 'Keywords of the job',
+      saysRequired ? 'Required keywords' : 'Keywords of the job',
       30,
-      keywords(mandatory, shown, by('mandatory').length > 0 ? 'required' : 'named'),
+      keywords(mandatory, label, saysRequired ? 'required' : 'named'),
     ],
-    ['preferred', 'Other keywords', 10, keywords(others, shown, 'other')],
+    ['preferred', 'Other keywords', 10, keywords(others, label, 'other')],
     ['role', 'Role in the headline', 10, role()],
     ['experience', 'Skills shown in your work', 15, relevance()],
     ['headings', 'Sections and headings', 10, headings(resume)],
@@ -227,7 +232,9 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
   return {
     score: total ? Math.round((100 * categories.reduce((sum, c) => sum + c.score * c.weight, 0)) / total) : 0,
     categories,
-    missingMandatory: by('mandatory').filter((skill) => !shown.has(skill)),
+    missingMandatory: by('mandatory')
+      .filter((r) => !r.met)
+      .map(label),
     missingKeywords: match.missing.map((s) => s.label),
     provenSkills: proven,
     onlyListed: match.listedOnly.map((s) => s.label),

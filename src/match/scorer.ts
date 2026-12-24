@@ -16,11 +16,11 @@
  * The rules are injected, so a test can score with one rule, and new rules plug in without touching this file.
  */
 import { skillField } from '../knowledge';
-import type { Coverage, Job, Profile, Reason, RuleResult, ScoredJob, Verdict } from '../model/types';
+import type { Job, Profile, Reason, RuleResult, ScoredJob, Verdict } from '../model/types';
+import { checkUnits, coverageOf, unitLabel, unmet } from './coverage';
 import { judgeEligibility } from './eligibility';
-import { jobFeatures, type JobFeatures } from './job-features';
+import { jobFeatures } from './job-features';
 import { DEFAULT_LIMITS, type ScoreLimits } from './limits';
-import type { Necessity } from './requirements';
 import { BackgroundRule } from './rules/background-rule';
 import { ExcludeRule } from './rules/exclude-rule';
 import { LanguageRule } from './rules/language-rule';
@@ -101,16 +101,6 @@ function limitOf(breakdown: readonly RuleResult[], score: number): { max: number
 const has = ({ skillNames, impliedNames }: ProfileIndex, skill: string): boolean =>
   skillNames.has(skill.toLowerCase()) || impliedNames.has(skill.toLowerCase());
 
-function coverageOf(
-  features: JobFeatures,
-  index: ProfileIndex,
-  necessity: Necessity,
-): Coverage & { missing: string[] } {
-  const asked = features.requirements.filter((r) => r.necessity === necessity).map((r) => r.name);
-  const missing = asked.filter((name) => !has(index, name));
-  return { have: asked.length - missing.length, total: asked.length, missing };
-}
-
 export class Scorer {
   constructor(
     private readonly rules: readonly ScoringRule[] = DEFAULT_RULES,
@@ -148,8 +138,9 @@ export class Scorer {
     for (const issue of eligibility.issues) {
       if (!reasons.some((r) => r.text === issue.text)) reasons.push({ kind: 'warning', text: issue.text });
     }
-    const { missing: missingMandatory, ...mandatory } = coverageOf(features, index, 'mandatory');
-    const { missing: missingPreferred, ...preferred } = coverageOf(features, index, 'preferred');
+    const requirements = checkUnits(features.units, (skill) => has(index, skill));
+    const missing = (...necessity: Parameters<typeof unmet> extends [unknown, ...infer N] ? N : never) =>
+      unmet(requirements, ...necessity).map((r) => unitLabel(r.unit));
     return {
       job,
       score,
@@ -160,14 +151,15 @@ export class Scorer {
         ...features.hardSkills.filter((skill) => index.skillNames.has(skill.toLowerCase())),
         ...(index.customSkills?.find(features.text).map((hit) => hit.name) ?? []),
       ],
-      missingSkills: features.hardSkills.filter((skill) => !has(index, skill)),
+      missingSkills: missing(),
       reasons: reasons.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]),
       breakdown,
       eligibility,
-      mandatory,
-      preferred,
-      missingMandatory,
-      missingPreferred,
+      requirements,
+      mandatory: coverageOf(requirements, 'mandatory'),
+      preferred: coverageOf(requirements, 'preferred'),
+      missingMandatory: missing('mandatory'),
+      missingPreferred: missing('preferred'),
       features,
     };
   }

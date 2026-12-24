@@ -113,18 +113,38 @@ export interface SkillDemand extends Count {
   readonly have: boolean;
   /** How many of them say it is required. */
   readonly mandatory: number;
+  /** Jobs whose requirement is not met without it. "Java or Ruby" lacks nothing for someone who has Java. */
+  readonly lacking: number;
+  readonly lackingMandatory: number;
 }
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** Skills the relevant jobs ask for, the most asked first. */
 export function skillDemand(results: readonly ScoredJob[]): SkillDemand[] {
-  const demand = new Map<string, { count: number; mandatory: number; have: boolean }>();
-  for (const { features, missingSkills } of results) {
-    const missing = new Set(missingSkills);
-    for (const { name, necessity } of features.requirements) {
-      if (necessity === 'unnecessary' || !features.hardSkills.includes(name)) continue;
-      const entry = demand.get(name) ?? { count: 0, mandatory: 0, have: !missing.has(name) };
+  const demand = new Map<string, Omit<Mutable<SkillDemand>, 'label'>>();
+  for (const { requirements } of results) {
+    // A skill can be in several requirements of one job; the job still counts once.
+    const seen = new Map<string, { mandatory: boolean; have: boolean; lacking: boolean; lackingMandatory: boolean }>();
+    for (const { unit, have, met } of requirements) {
+      for (const name of unit.skills) {
+        const before = seen.get(name);
+        const mandatory = unit.necessity === 'mandatory';
+        const lacking = !met && !have.includes(name);
+        seen.set(name, {
+          mandatory: mandatory || !!before?.mandatory,
+          have: have.includes(name),
+          lacking: lacking || !!before?.lacking,
+          lackingMandatory: (lacking && mandatory) || !!before?.lackingMandatory,
+        });
+      }
+    }
+    for (const [name, one] of seen) {
+      const entry = demand.get(name) ?? { count: 0, mandatory: 0, have: one.have, lacking: 0, lackingMandatory: 0 };
       entry.count += 1;
-      if (necessity === 'mandatory') entry.mandatory += 1;
+      entry.mandatory += Number(one.mandatory);
+      entry.lacking += Number(one.lacking);
+      entry.lackingMandatory += Number(one.lackingMandatory);
       demand.set(name, entry);
     }
   }
@@ -145,11 +165,17 @@ export interface LearningPriority extends SkillDemand {
 export function skillGaps(results: readonly ScoredJob[]): LearningPriority[] {
   const jobs = relevant(results);
   return skillDemand(jobs)
-    .filter((skill) => !skill.have)
+    .filter((skill) => skill.lacking > 0)
     .map((skill): LearningPriority => {
-      const share = skill.count / jobs.length;
-      const weight = (skill.count + skill.mandatory) / jobs.length;
-      return { ...skill, share, priority: weight >= 0.3 ? 'high' : weight >= 0.12 ? 'medium' : 'low' };
+      const share = skill.lacking / jobs.length;
+      const weight = (skill.lacking + skill.lackingMandatory) / jobs.length;
+      return {
+        ...skill,
+        count: skill.lacking,
+        mandatory: skill.lackingMandatory,
+        share,
+        priority: weight >= 0.3 ? 'high' : weight >= 0.12 ? 'medium' : 'low',
+      };
     })
     .sort((a, b) => b.count + b.mandatory - (a.count + a.mandatory));
 }

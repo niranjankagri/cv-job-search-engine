@@ -13,7 +13,7 @@ import { arrangementOf, type Arrangement } from './arrangement';
 import { employmentTypes, type EmploymentType } from './employment';
 import { levelOfText, readExperience, type ExperienceDemand } from './experience';
 import { parsePlace, placeOfTitle, type Place } from './place';
-import { skillRequirements, type SkillRequirement } from './requirements';
+import { readRequirements, type RequirementUnit, type SkillRequirement } from './requirements';
 import { parseSalary, type Salary } from './salary';
 import { readHiringLimit, readStatements, type HiringLimit, type Statement, type WorkRight } from './statements';
 import { timeZoneDemand, type TimeZoneDemand } from './time-zones';
@@ -32,6 +32,8 @@ export interface JobFeatures {
   readonly softSkills: readonly string[];
   /** The hard skills again, with how much each is needed and the sentence that says so; also the unnecessary ones. */
   readonly requirements: readonly SkillRequirement[];
+  /** What the posting asks for as it means it: "Java or Ruby" is one requirement. */
+  readonly units: readonly RequirementUnit[];
   readonly arrangement: Arrangement;
   readonly visa: Statement;
   readonly relocation: Statement;
@@ -125,6 +127,13 @@ export const mentionsLeadership = (text: string): boolean => LEADERSHIP.test(tex
 /** The years a text asks for at least; undefined for none, and for "0-1 years". */
 export const requiredYears = (text: string): number | undefined => readExperience('', text)?.min || undefined;
 
+/** Requirements without soft skills: almost every posting names those, and nobody is told apart by them. */
+export const hardUnits = (units: readonly RequirementUnit[]): RequirementUnit[] =>
+  units
+    .map((unit) => ({ ...unit, skills: unit.skills.filter((name) => !isSoftSkill(name)) }))
+    .filter((unit) => unit.skills.length > 0)
+    .map((unit) => ({ ...unit, needed: Math.min(unit.needed, unit.skills.length) }));
+
 const cache = new Map<string, { readonly job: Job; readonly features: JobFeatures }>();
 
 export function jobFeatures(job: Job): JobFeatures {
@@ -132,7 +141,7 @@ export function jobFeatures(job: Job): JobFeatures {
   // A refreshed posting keeps its id but may have another text.
   if (cached && (cached.job === job || JSON.stringify(cached.job) === JSON.stringify(job))) return cached.features;
   const text = [job.title, job.tags.join(', '), job.description].join('\n');
-  const requirements = skillRequirements(job.title, job.tags, job.description);
+  const { skills: requirements, units } = readRequirements(job.title, job.tags, job.description);
   const skills = requirements.filter((r) => r.necessity !== 'unnecessary').map((r) => r.name);
   const arrangement = arrangementOf(job);
   const salary = parseSalary(job.salary);
@@ -154,6 +163,7 @@ export function jobFeatures(job: Job): JobFeatures {
     hardSkills: skills.filter((name) => !isSoftSkill(name)),
     softSkills: skills.filter(isSoftSkill),
     requirements: requirements.filter((r) => !isSoftSkill(r.name)),
+    units: hardUnits(units),
     arrangement,
     ...readStatements(job.description),
     employment: employmentTypes(job.jobType, job.title, job.description),

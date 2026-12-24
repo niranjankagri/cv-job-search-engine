@@ -6,8 +6,9 @@
  */
 import { isSoftSkill, skillMatcher, titleMatcher } from '../knowledge';
 import { TermMatcher } from '../knowledge/term-matcher';
-import { requiredYears } from '../match/job-features';
-import { skillRequirements, type Necessity } from '../match/requirements';
+import { checkUnits, type UnitResult } from '../match/coverage';
+import { hardUnits, requiredYears } from '../match/job-features';
+import { readRequirements, type Necessity, type RequirementUnit } from '../match/requirements';
 import type { Profile } from '../model/types';
 import { resumeToText, type Resume } from './resume';
 
@@ -47,6 +48,8 @@ export interface Requirement {
   readonly years?: number;
   /** How much the job needs each skill, by name. Skills it says are not needed are not in `skills` at all. */
   readonly necessity: Readonly<Record<string, Necessity>>;
+  /** The same skills as the job means them: "Java or Ruby" is one requirement. Read by the same reader as the score. */
+  readonly units: readonly RequirementUnit[];
 }
 
 /**
@@ -74,14 +77,20 @@ const labelOf = (name: string, word = name): string =>
 export function readRequirement(target: JobTarget, profile: Profile): Requirement {
   const years = requiredYears(target.text);
   const found = skillWordings(`${target.title}\n${target.text}`, customSkills(profile));
-  const necessity = Object.fromEntries(
-    skillRequirements(target.title, [], target.text).map((r) => [r.name, r.necessity] as const),
-  );
+  const read = readRequirements(target.title, [], target.text);
+  const necessity = Object.fromEntries(read.skills.map((r) => [r.name, r.necessity] as const));
+  const skills = [...found]
+    .filter(([name]) => necessity[name] !== 'unnecessary')
+    .map(([name, words]) => ({ name, label: labelOf(name, words[0]) }));
+  const units = hardUnits(read.units);
+  const known = new Set(units.flatMap((unit) => unit.skills));
+  const custom = skills
+    .filter(({ name }) => !known.has(name))
+    .map(({ name }) => ({ skills: [name], needed: 1, open: false, necessity: 'mentioned' as const, evidence: '' }));
   return {
     necessity,
-    skills: [...found]
-      .filter(([name]) => necessity[name] !== 'unnecessary')
-      .map(([name, words]) => ({ name, label: labelOf(name, words[0]) })),
+    skills,
+    units: [...units, ...custom],
     ...(years ? { years } : {}),
   };
 }
@@ -99,9 +108,17 @@ export interface MatchReport {
   readonly proven: readonly MatchedSkill[];
   /** Asked for and on the resume, but no job or project mentions it. */
   readonly listedOnly: readonly MatchedSkill[];
-  /** Asked for and not on the resume. */
+  /** Asked for and not on the resume. Not here: alternatives to a skill that is on it. */
   readonly missing: readonly AskedSkill[];
+  /** Every requirement and whether the resume meets it. */
+  readonly requirements: readonly UnitResult[];
 }
+
+/** The job's own words for a skill. */
+export const labelIn = (requirement: Requirement): ((name: string) => string) => {
+  const labels = new Map(requirement.skills.map((s) => [s.name, s.label]));
+  return (name) => labels.get(name) ?? name;
+};
 
 export function matchReport(requirement: Requirement, resume: Resume): MatchReport {
   const extra = requirement.skills.map((s) => s.name).filter((name) => !skillMatcher().canonicalName(name));
@@ -113,9 +130,13 @@ export function matchReport(requirement: Requirement, resume: Resume): MatchRepo
     const same = words.some((word) => word.toLowerCase() === skill.label.toLowerCase());
     return same || !words[0] ? skill : { ...skill, yourWord: words[0] };
   };
+  const requirements = checkUnits(requirement.units, (name) => shown.has(name));
+  const settled = new Set(requirements.filter((r) => r.met).flatMap((r) => r.unit.skills));
+  const lacking = new Set(requirements.filter((r) => !r.met).flatMap((r) => r.unit.skills));
   return {
+    requirements,
     proven: requirement.skills.filter((s) => proven.has(s.name)).map(describe),
     listedOnly: requirement.skills.filter((s) => shown.has(s.name) && !proven.has(s.name)).map(describe),
-    missing: requirement.skills.filter((s) => !shown.has(s.name)),
+    missing: requirement.skills.filter((s) => !shown.has(s.name) && (lacking.has(s.name) || !settled.has(s.name))),
   };
 }

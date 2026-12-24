@@ -10,7 +10,8 @@ import { readDetails, type Employment } from '../cv/cv-details';
 import { countryByCode } from '../knowledge/places';
 import { parsePlace } from '../match/place';
 import type { Profile } from '../model/types';
-import { matchReport, readRequirement, skillWordings, type JobTarget } from '../resume/requirement';
+import { unitLabel, unmet } from '../match/coverage';
+import { labelIn, matchReport, readRequirement, skillWordings, type JobTarget } from '../resume/requirement';
 import { originalResume } from '../resume/tailor';
 
 export const LETTER_STYLES = {
@@ -103,7 +104,9 @@ export function writeLetter(request: LetterRequest): Letter {
   const { style } = options;
   const motivation = options.motivation.trim() && sentence(options.motivation);
   const details = readDetails(cvText, today);
-  const report = matchReport(readRequirement(target, profile), originalResume(cvText, profile));
+  const requirement = readRequirement(target, profile);
+  const report = matchReport(requirement, originalResume(cvText, profile));
+  const missing = unmet(report.requirements).map(({ unit }) => unitLabel(unit, labelIn(requirement)));
   const general = !target.text.trim() && !target.title.trim();
   const proven = report.proven.map((skill) => skill.yourWord ?? skill.label);
   const strongest = [...new Set(proven.length > 0 ? proven : profile.skills.filter((s) => s.core).map((s) => s.name))];
@@ -195,9 +198,7 @@ export function writeLetter(request: LetterRequest): Letter {
     options.motivation.trim() ? '' : 'Say in a sentence or two why you want this job: only you know that.',
     manager || general ? '' : 'A name reads better than "Hiring Team": look for one in the posting.',
     results.length || !cvText ? '' : 'Your CV has no result that fits this job. Add one if you have it.',
-    report.missing.length
-      ? `Not mentioned, because your CV does not show it: ${list(report.missing.slice(0, 5).map((s) => s.label))}.`
-      : '',
+    missing.length ? `Not mentioned, because your CV does not show it: ${list(missing.slice(0, 5))}.` : '',
   ].filter(Boolean);
   return { text, hints };
 }

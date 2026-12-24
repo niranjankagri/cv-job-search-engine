@@ -5,6 +5,7 @@
  */
 import { sourceInfo } from '../../jobs/source-factory';
 import { safeUrl } from '../../jobs/valid-job';
+import { isAlternative, unitLabel } from '../../match/coverage';
 import { ELIGIBILITY_LABEL } from '../../match/eligibility';
 import { describeScope } from '../../match/work-location';
 import type { StatementStatus } from '../../match/statements';
@@ -121,11 +122,10 @@ function skillRow(
 }
 
 function skills({ missingMandatory, matchedSkills, missingSkills }: ScoredJob): Child[] {
-  const required = missingMandatory.filter((skill) => missingSkills.includes(skill));
-  const others = missingSkills.filter((skill) => !required.includes(skill));
+  const others = missingSkills.filter((skill) => !missingMandatory.includes(skill));
   return [
     skillRow('You have', 'have', 'In your profile', matchedSkills, 10),
-    skillRow('Missing, required', 'lack', 'Required, and not in your profile', required, 8),
+    skillRow('Missing, required', 'lack', 'Required, and not in your profile', missingMandatory, 8),
     skillRow('Missing, not required', 'lack optional', 'Named in the posting, not required', others, 6),
   ];
 }
@@ -139,10 +139,15 @@ function breakdown(result: ScoredJob): HTMLElement {
   const points = (rule: RuleResult): string =>
     rule.notRated ? 'not rated' : rule.max > 0 ? `${Math.round((100 * rule.points) / rule.max)}%` : `${rule.points}`;
   const rated = result.breakdown.filter((r) => r.rule in RULE_LABEL && (r.max > 0 || r.points !== 0));
-  const evidence = result.features.requirements
-    .filter((r) => r.evidence && r.necessity !== 'mentioned')
-    .slice(0, 8)
-    .map((r) => h('li', {}, h('strong', {}, `${r.name} (${r.necessity}): `), `"${r.evidence}"`));
+  const unnecessary = result.features.requirements.filter((r) => r.necessity === 'unnecessary');
+  const evidence = [
+    ...result.requirements
+      .filter(({ unit }) => unit.evidence && (unit.necessity !== 'mentioned' || isAlternative(unit)))
+      .map(({ unit, met }) => ({ ...unit, name: unitLabel(unit), note: met ? ', you have it' : '' })),
+    ...unnecessary.map((r) => ({ ...r, note: '' })),
+  ]
+    .slice(0, 10)
+    .map((r) => h('li', {}, h('strong', {}, `${r.name} (${r.necessity}${r.note}): `), `"${r.evidence}"`));
   return h(
     'div',
     {},
