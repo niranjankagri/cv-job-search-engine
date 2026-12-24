@@ -25,6 +25,8 @@ export const BACKUP_SLOTS = [
   'filters',
   'presets',
   'dismissed',
+  'feedback',
+  'mutedSignals',
   'interview',
 ] as const satisfies readonly SlotName[];
 export type BackupSlot = (typeof BACKUP_SLOTS)[number];

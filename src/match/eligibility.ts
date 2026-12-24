@@ -1,20 +1,31 @@
 /**
- * Can the person take this job at all? Kept apart from the score, which only says how well the work fits: a perfect
+ * Can the person take this job, and when? Kept apart from the score, which only says how well the work fits: a perfect
  * match that is closed to the person's country stays a perfect match with a visible restriction.
  *
- * - "ineligible": the posting (or the person's own preferences) rules it out, and says so;
- * - "check": something is unclear, contradictory, or needs a step such as a visa;
- * - "eligible": nothing in the posting speaks against it.
+ * - "eligible": now, from where they live, with nothing in the posting against it;
+ * - "relocation": after moving to a country where they may already work;
+ * - "sponsorship": after moving, and the posting says that it sponsors the visa;
+ * - "check": something is unclear, contradictory or not mentioned, and has to be asked;
+ * - "ineligible": the posting (or the person's own preferences) rules it out, and says so.
  * What a posting does not mention is reported as unknown, never as confirmed.
  */
-import { levelRank } from '../knowledge/languages';
 import { countryByCode } from '../knowledge/places';
 import type { Job, Profile, RuleResult } from '../model/types';
 import type { JobFeatures } from './job-features';
+import { languageGaps } from './language-fit';
 import { describePlace, placeIncludes } from './place';
 import { hoursOutside } from './time-zones';
+import { describeScope, targetsIn, workScope, type WorkScope } from './work-location';
 
-export type EligibilityStatus = 'eligible' | 'check' | 'ineligible';
+export type EligibilityStatus = 'eligible' | 'relocation' | 'sponsorship' | 'check' | 'ineligible';
+
+export const ELIGIBILITY_LABEL: Readonly<Record<EligibilityStatus, string>> = {
+  eligible: 'Eligible now',
+  relocation: 'Eligible after relocation',
+  sponsorship: 'Eligible with sponsorship',
+  check: 'Verification required',
+  ineligible: 'Ineligible',
+};
 
 export type EligibilityTopic =
   'place' | 'work-right' | 'visa' | 'relocation' | 'arrangement' | 'language' | 'time-zone' | 'employment' | 'expired';
@@ -31,8 +42,14 @@ export interface EligibilityIssue {
 export interface Eligibility {
   readonly status: EligibilityStatus;
   readonly issues: readonly EligibilityIssue[];
-  /** The job is in a country where the person would need permission to work. */
+  /** The person would have to move to another country first. */
+  readonly moves: boolean;
+  /** They would also need permission to work there. */
   readonly abroad: boolean;
+  /** From where the job can be done. */
+  readonly scope: WorkScope;
+  /** What a positive answer rests on, with the posting's own words. */
+  readonly basis: { readonly text: string; readonly evidence?: string };
 }
 
 /** Countries of a job done at a place; empty for remote jobs and unknown places. */
@@ -45,17 +62,16 @@ export function countriesOf(job: Job, features: JobFeatures): ReadonlySet<string
 const names = (codes: Iterable<string>): string =>
   [...codes].map((code) => countryByCode(code)?.name ?? code).join(', ');
 
-function permissionIssues(job: Job, features: JobFeatures, profile: Profile, abroad: boolean): EligibilityIssue[] {
+function permissionIssues(features: JobFeatures, profile: Profile, abroad: boolean, there: string): EligibilityIssue[] {
   const { preference, countryCode } = profile;
   const allowed = [countryCode, ...(preference.authorizedCountries ?? [])].filter((c): c is string => !!c);
   const { workRight, visa, relocation } = features;
   const issues: EligibilityIssue[] = [];
-  const countries = countriesOf(job, features);
 
   if (workRight && allowed.length > 0) {
     const place = workRight.place;
     const isAllowed = place.unknown ? !abroad : allowed.some((code) => placeIncludes(place, code));
-    const where = place.unknown ? names(countries) || 'the country of the job' : describePlace(place);
+    const where = place.unknown ? there || 'the country of the job' : describePlace(place);
     if (!isAllowed) {
       const what = workRight.citizenship
         ? `citizenship or permanent residence (${where})`
@@ -73,16 +89,15 @@ function permissionIssues(job: Job, features: JobFeatures, profile: Profile, abr
   }
   if (!abroad) return issues;
 
-  const place = names(countries);
   const evidence = visa.evidence[0] ? { evidence: visa.evidence[0] } : {};
   // Someone who did not say that they need a visa is told what the posting says, and not ruled out by it.
   if (visa.status === 'unavailable') {
     const kind = preference.needsVisa ? 'blocks' : 'check';
-    issues.push({ topic: 'visa', kind, text: `No visa sponsorship for ${place}`, ...evidence });
+    issues.push({ topic: 'visa', kind, text: `No visa sponsorship for ${there}`, ...evidence });
   } else if (visa.status === 'conflicting') {
     issues.push({ topic: 'visa', kind: 'check', text: 'Contradictory statements about visa sponsorship', ...evidence });
   } else if (visa.status === 'unknown' && preference.needsVisa !== false) {
-    issues.push({ topic: 'visa', kind: 'check', text: `Does not say whether it sponsors a visa for ${place}` });
+    issues.push({ topic: 'visa', kind: 'check', text: `Does not say whether it sponsors a visa for ${there}` });
   }
   if (preference.wantsRelocationHelp && relocation.status !== 'available') {
     const says = {
@@ -96,17 +111,34 @@ function permissionIssues(job: Job, features: JobFeatures, profile: Profile, abr
   return issues;
 }
 
-const speaksEnough = (profile: Profile, name: string): boolean => {
-  const language = profile.languages.find((l) => l.name === name);
-  return !!language && (!language.level || levelRank(language.level) >= levelRank('B2'));
-};
-
 function languageIssues(features: JobFeatures, profile: Profile): EligibilityIssue[] {
-  if (!profile.preference.englishOnly) return [];
-  const other = [features.writtenIn, ...features.languages.filter((l) => l.required).map((l) => l.name)].find(
-    (name) => name && name !== 'English' && !speaksEnough(profile, name),
-  );
-  return other ? [{ topic: 'language', kind: 'blocks', text: `Needs ${other}, you asked for jobs in English` }] : [];
+  const gaps = languageGaps(features, profile);
+  const [first] = gaps;
+  if (first && profile.preference.englishOnly) {
+    return [{ topic: 'language', kind: 'blocks', text: `Needs ${first.name}, you asked for jobs in English` }];
+  }
+  return gaps.map(({ text }) => ({ topic: 'language', kind: 'check', text }));
+}
+
+/** Questions about where the person must live that the posting leaves open or answers twice. */
+function placeIssues(job: Job, features: JobFeatures, profile: Profile, scope: WorkScope): EligibilityIssue[] {
+  const { place, hiringLimit } = features;
+  if (scope === 'unstated')
+    return [{ topic: 'place', kind: 'check', text: 'Does not say from which countries it can be done' }];
+  if ((scope === 'hybrid' || scope === 'onsite') && countriesOf(job, features).size === 0) {
+    const where = job.location ? `"${job.location}"` : 'the posting';
+    return [{ topic: 'place', kind: 'check', text: `The country of the workplace is not clear from ${where}` }];
+  }
+  if (!profile.countryCode) {
+    return place.anywhere || place.unknown
+      ? []
+      : [{ topic: 'place', kind: 'check', text: 'Set your country in the profile to see whether you can take it' }];
+  }
+  if (scope === 'home' && hiringLimit && !placeIncludes(hiringLimit.place, profile.countryCode)) {
+    const text = `The board opens it to your country, the text to ${describePlace(hiringLimit.place)}`;
+    return [{ topic: 'place', kind: 'check', text, evidence: hiringLimit.evidence }];
+  }
+  return [];
 }
 
 function otherIssues(job: Job, features: JobFeatures, profile: Profile, now: Date): EligibilityIssue[] {
@@ -145,20 +177,55 @@ export function judgeEligibility(
   now: Date,
   placeRule?: RuleResult,
 ): Eligibility {
-  const allowed = [profile.countryCode, ...(profile.preference.authorizedCountries ?? [])];
-  const countries = countriesOf(job, features);
-  const abroad = !!profile.countryCode && countries.size > 0 && !allowed.some((code) => code && countries.has(code));
-  const place: EligibilityIssue[] = placeRule?.blocked
-    ? [{ topic: 'place', kind: 'blocks', text: placeRule.reasons[0]?.text ?? 'Not open to you' }]
-    : [];
-  const permission = permissionIssues(job, features, profile, abroad);
+  const { countryCode, preference } = profile;
+  const authorized = preference.authorizedCountries ?? [];
+  const { place, hiringLimit, visa } = features;
+  const scope = workScope(features, profile);
+  const remote = features.arrangement.kind === 'remote';
+  const limited = remote ? !place.anywhere && !place.unknown : countriesOf(job, features).size > 0;
+  const isThere = (code: string) => (remote ? placeIncludes(place, code) : countriesOf(job, features).has(code));
+  const moves = !!countryCode && limited && !isThere(countryCode);
+  const abroad = moves && !authorized.some(isThere);
+  const targets = targetsIn(features, profile);
+  const there = remote ? names(targets) || describePlace(place) : names(countriesOf(job, features));
+
+  const closed: EligibilityIssue[] = placeRule?.blocked
+    ? [
+        {
+          topic: 'place',
+          kind: 'blocks',
+          text: placeRule.reasons[0]?.text ?? 'Not open to you',
+          ...(remote && hiringLimit ? { evidence: hiringLimit.evidence } : {}),
+        },
+      ]
+    : placeIssues(job, features, profile, scope);
+  const permission = permissionIssues(features, profile, abroad, there);
   const issues = [
-    ...place,
+    ...closed,
     // Open questions about a visa do not matter for a job that is closed anyway.
-    ...(place.length > 0 ? permission.filter((issue) => issue.kind === 'blocks') : permission),
+    ...(placeRule?.blocked ? permission.filter((issue) => issue.kind === 'blocks') : permission),
     ...languageIssues(features, profile),
     ...otherIssues(job, features, profile, now),
   ].sort((a, b) => Number(b.kind === 'blocks') - Number(a.kind === 'blocks'));
-  const status = issues.some((i) => i.kind === 'blocks') ? 'ineligible' : issues.length > 0 ? 'check' : 'eligible';
-  return { status, issues, abroad };
+
+  const status: EligibilityStatus = issues.some((i) => i.kind === 'blocks')
+    ? 'ineligible'
+    : issues.length > 0
+      ? 'check'
+      : abroad && visa.status === 'available'
+        ? 'sponsorship'
+        : moves
+          ? 'relocation'
+          : 'eligible';
+  const where = describeScope(scope, features);
+  const said = status === 'sponsorship' ? visa.evidence[0] : (hiringLimit?.evidence ?? (job.location || undefined));
+  const basis =
+    status === 'sponsorship'
+      ? `Offers visa sponsorship for ${there}`
+      : status === 'relocation'
+        ? `You would move to ${there}${authorized.some(isThere) ? ', where you may already work' : ''}`
+        : remote
+          ? where
+          : `${where}${job.location ? ` in ${job.location}` : ''}`;
+  return { status, issues, moves, abroad, scope, basis: { text: basis, ...(said ? { evidence: said } : {}) } };
 }

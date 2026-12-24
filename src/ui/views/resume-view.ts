@@ -10,14 +10,15 @@ import { atsReport } from '../../resume/ats';
 import { resumeBlocks } from '../../resume/blocks';
 import { compareResumes, type LineChange } from '../../resume/compare';
 import { matchReport, type AskedSkill, type MatchedSkill } from '../../resume/requirement';
-import { linesToText, resumeFileName, resumeToText } from '../../resume/resume';
+import { skillOverview } from '../../resume/skill-overview';
+import { linesToText, resumeFileName, resumeToText, type Resume } from '../../resume/resume';
 import { TEMPLATES, type TemplateId } from '../../resume/templates';
 import { assistantBox } from '../components/assistant-box';
 import { promptDialog } from '../components/dialog';
-import { documentPanel } from '../components/document-panel';
+import { documentPanel, versionsOf } from '../components/document-panel';
 import { button, selectField } from '../components/forms';
 import { paper } from '../components/paper';
-import { h, jobName, mount } from '../dom';
+import { dateText, h, jobName, mount } from '../dom';
 import { exportButtons } from '../export';
 import { changed, type ViewFactory } from '../view';
 
@@ -75,6 +76,8 @@ const matchTag = (skill: MatchedSkill, css: string): HTMLElement =>
 
 function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
   const report = matchReport(draft.requirement, draft.resume);
+  const overview = skillOverview(draft.requirement, draft.resume);
+  const { have: met, total: required } = overview.mandatory;
   const total = draft.requirement.skills.length;
   const have = report.proven.length + report.listedOnly.length;
   const years = draft.requirement.years;
@@ -84,6 +87,20 @@ function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
     // The pressed button is gone now; keep keyboard users at this panel.
     document.getElementById('match-heading')?.focus();
   };
+  const missing = (heading: string, belongs: (skill: AskedSkill) => boolean) =>
+    skillGroup(
+      heading,
+      'Never added for you. Press one only if you really have it.',
+      report.missing
+        .filter(belongs)
+        .map((s) =>
+          h(
+            'button',
+            { type: 'button', class: 'tag lack', 'aria-label': `I have ${s.label}: add it`, onclick: confirm(s) },
+            `+ ${s.label}`,
+          ),
+        ),
+    );
   return h(
     'section',
     { class: 'no-print', 'aria-labelledby': 'match-heading', 'data-testid': 'match' },
@@ -95,6 +112,17 @@ function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
     total
       ? null
       : h('p', { class: 'hint' }, 'Check that the whole description is there. The resume keeps the order of your CV.'),
+    required > 0
+      ? h(
+          'div',
+          { class: 'coverage', 'data-testid': 'required-coverage' },
+          h('strong', {}, `Required skills: ${met} of ${required} (${Math.round((100 * met) / required)}%)`),
+          meterBar(met / required),
+          overview.mandatoryMissing.length
+            ? h('p', {}, `Required and missing: ${overview.mandatoryMissing.join(', ')}`)
+            : h('p', {}, 'Everything the job requires is on your resume.'),
+        )
+      : null,
     years && yours < years
       ? h('p', { class: 'notice' }, `The job asks for ${years} years of experience; your CV shows ${yours}.`)
       : null,
@@ -109,17 +137,18 @@ function matchPanel(controller: Controller, draft: ResumeDraft): HTMLElement {
       report.listedOnly.map((s) => matchTag(s, 'listed')),
     ),
     skillGroup(
-      'Not in your CV',
-      'Never added for you. Press one only if you really have it.',
-      report.missing.map((s) =>
-        h(
-          'button',
-          { type: 'button', class: 'tag lack', 'aria-label': `I have ${s.label}: add it`, onclick: confirm(s) },
-          `+ ${s.label}`,
-        ),
-      ),
+      'Covered by an alternative',
+      'The job accepts one or the other, so nothing is missing here.',
+      overview.alternatives.map(({ asked, have: own }) => h('span', { class: 'tag have' }, `${asked}: ${own}`)),
     ),
+    missing('Required, not in your CV', (s) => draft.requirement.necessity[s.name] === 'mandatory'),
+    missing('Not required, not in your CV', (s) => draft.requirement.necessity[s.name] !== 'mandatory'),
   );
+}
+function meterBar(share: number): HTMLElement {
+  const meter = h('span', { class: 'bar', 'aria-hidden': 'true' });
+  meter.style.setProperty('--size', `${100 * share}%`);
+  return h('span', { class: 'bar-track' }, meter);
 }
 
 const SCORE_WORD = (share: number): string => (share >= 0.8 ? 'good' : share >= 0.5 ? 'fair' : 'weak');
@@ -145,8 +174,6 @@ function atsPanel(draft: ResumeDraft, now: Date, before: number | undefined): HT
       'ul',
       { class: 'ats' },
       report.categories.map((c) => {
-        const meter = h('span', { class: 'bar', 'aria-hidden': 'true' });
-        meter.style.setProperty('--size', `${100 * c.score}%`);
         return h(
           'li',
           {},
@@ -154,19 +181,29 @@ function atsPanel(draft: ResumeDraft, now: Date, before: number | undefined): HT
             'div',
             { class: 'ats-head' },
             h('span', {}, c.label),
-            h('span', { class: 'bar-track' }, meter),
+            meterBar(c.score),
             h('span', { class: 'hint' }, `${Math.round(100 * c.score)}% ${SCORE_WORD(c.score)}`),
           ),
           c.improve.length + c.good.length ? h('ul', {}, list('improve', c.improve), list('good', c.good)) : null,
         );
       }),
     ),
-    report.missingMandatory.length
-      ? h('p', {}, h('strong', {}, 'Required and missing: '), report.missingMandatory.join(', '))
-      : null,
-    report.missingKeywords.length
-      ? h('p', {}, h('strong', {}, 'Other words of the posting that are missing: '), report.missingKeywords.join(', '))
-      : null,
+    h('h4', {}, 'The skills in detail'),
+    h(
+      'dl',
+      { class: 'skill-overview', 'data-testid': 'skill-overview' },
+      (
+        [
+          ['Required, on your resume', report.skills.mandatoryMet],
+          ['Required, missing', report.skills.mandatoryMissing],
+          ['Optional, on your resume', report.skills.optionalMet],
+          ['Optional, missing', report.skills.optionalMissing],
+          ['Met by an alternative', report.skills.alternatives.map((a) => `${a.asked} (${a.have})`)],
+          ['Shown in your work', report.skills.proven],
+          ['Only in your list of skills', report.skills.listedOnly],
+        ] as const
+      ).flatMap(([name, items]) => [h('dt', {}, name), h('dd', {}, items.join(', ') || 'None')]),
+    ),
   );
 }
 
@@ -177,11 +214,37 @@ const CHANGE_LABEL: Readonly<Record<LineChange, string>> = {
   added: 'added',
 };
 
-const comparePanel = ({ original, resume }: ResumeDraft): HTMLElement =>
+/** Against the CV, or against any version the user saved. */
+function comparePanel(controller: Controller, draft: ResumeDraft): HTMLElement {
+  const versions = versionsOf(controller.store.get(), 'resume').flatMap((d) => (d.kind === 'resume' ? [d] : []));
+  const body = h('div', {});
+  const show = (id: string) =>
+    mount(body, changesPanel(versions.find((d) => d.id === id)?.resume ?? draft.original, draft.resume));
+  show('');
+  return h(
+    'div',
+    {},
+    versions.length
+      ? selectField(
+          'compare-with',
+          'Compare with',
+          [
+            ['', 'My CV before tailoring'],
+            ...versions.map((d) => [d.id, `${d.name}, ${dateText(d.savedAt)}`] as const),
+          ],
+          '',
+          show,
+        )
+      : null,
+    body,
+  );
+}
+
+const changesPanel = (before: Resume, now: Resume): HTMLElement =>
   h(
     'div',
     { 'data-testid': 'comparison' },
-    compareResumes(original, resume).flatMap((section) => [
+    compareResumes(before, now).flatMap((section) => [
       h('h4', {}, section.heading),
       h(
         'ul',
@@ -225,7 +288,7 @@ function renderSide(side: HTMLElement, controller: Controller, now: Date): void 
     part('ats', 'Check for applicant tracking systems', () =>
       atsPanel(draft, now, atsReport(original, requirement, target, now).score),
     ),
-    part('compare', 'Compare with your CV', () => comparePanel(draft)),
+    part('compare', 'Compare with your CV or another version', () => comparePanel(controller, draft)),
     paper(resumeBlocks(draft.resume), draft.template, 'Resume preview'),
   );
 }

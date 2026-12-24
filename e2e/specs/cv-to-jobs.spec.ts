@@ -35,9 +35,9 @@ test.describe('from CV to ranked jobs', () => {
     await profile.findJobs();
     expect(await results.titles()).not.toContain('Test Automation Engineer (Cypress)');
 
-    await results.check('Also jobs not open to me');
+    await results.check('Also ineligible jobs');
     const usOnly = results.jobTitled('Test Automation Engineer (Cypress)');
-    await expect(usOnly.verdict).toHaveText('Not open to you');
+    await expect(usOnly.badges.first()).toHaveText('Ineligible');
     await expect(usOnly.reasons.first()).toHaveText('!Remote only for United States, you live in India');
   });
 

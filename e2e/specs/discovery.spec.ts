@@ -1,3 +1,4 @@
+import { HIDE } from '../pages/results-page';
 import { expect, test } from '../support/app-fixture';
 
 test.describe('searching the boards', () => {
@@ -99,10 +100,11 @@ test.describe('filters', () => {
     await cv.useSample('marketing-manager');
     await profile.findJobs();
     await results.setMinScore(0);
-    await results.check('Also jobs not open to me');
+    await results.check('Also ineligible jobs');
     const all = await results.jobs.count();
     await (await results.filter('Hybrid')).check();
     await (await results.filter('Country')).selectOption({ label: 'Germany' });
+    await results.closeFilters();
     await expect(results.chips).toContainText(['Germany', 'Hybrid']);
     expect(await results.jobs.count()).toBeLessThan(all);
 
@@ -131,11 +133,65 @@ test.describe('filters', () => {
     await cv.useSample('software-tester');
     await profile.findJobs();
     const title = 'Senior QA Automation Engineer';
-    await results.root.getByRole('button', { name: `Not interested in ${title}` }).click();
+    await results.jobTitled(title).dismiss();
     await expect(results.jobTitled(title).root).toHaveCount(0);
     await expect(results.count).toContainText('1 dismissed or rejected');
     await (await results.filter('Hide jobs I am not interested in')).uncheck();
+    await results.closeFilters();
     await expect(results.jobTitled(title).root).toBeVisible();
+  });
+
+  test('hiding a job can be taken back at once', async ({ cv, profile, results, page }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const title = (await results.titles())[0]!;
+    await results.job(0).dismiss();
+    await expect(results.jobTitled(title).root).toHaveCount(0);
+    await page.getByTestId('undo').click();
+    await expect(results.jobTitled(title).root).toBeVisible();
+  });
+
+  test('quick filters, and a drawer that says how many jobs are left @mobile', async ({
+    cv,
+    profile,
+    results,
+    page,
+  }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const quick = page.getByTestId('quick-strong');
+    await quick.click();
+    await expect(quick).toHaveAttribute('aria-pressed', 'true');
+    const strong = await results.jobs.count();
+    for (const verdict of await results.jobs.locator('.verdict').allTextContents())
+      expect(verdict).toBe('Strong match');
+
+    await (await results.filter('Company contains')).fill('nobody');
+    await expect(page.getByTestId('close-filters')).toHaveText('Show 0 jobs');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('open-filters')).toBeFocused();
+    await expect(results.chips.first()).toContainText(`hides ${strong}`);
+    await page.getByTestId('clear-filters').click();
+    await expect(quick).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('the list of further actions works with the keyboard', async ({ cv, profile, results, page }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const card = results.job(0).root;
+    const more = card.getByRole('button', { name: /^More actions for / });
+    await more.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(card.getByRole('button', { name: /^Write cover letter for / })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(card.getByRole('button', { name: HIDE })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('opened descriptions stay open while something else on the card changes', async ({
@@ -163,7 +219,7 @@ test.describe('filters', () => {
     await why.locator('summary').click();
     await expect(why).toContainText('Optional skills0 of 1 (0%)');
     await expect(why).toContainText('Nice to have: Kubernetes');
-    await expect(badges.first()).toHaveText('Open to you');
+    await expect(badges.first()).toHaveText('Eligible now');
   });
 
   test('relocation does not depend on the wish to work on site at home', async ({ cv, profile, results }) => {
@@ -175,6 +231,35 @@ test.describe('filters', () => {
     await profile.root.getByRole('textbox', { name: 'Countries you would move to' }).press('Enter');
     await profile.findJobs();
     await expect(results.jobTitled('QA Engineer (m/f/d)').root).toContainText('On-site in Munich');
-    await expect(results.jobTitled('QA Engineer (m/f/d)').badges).toContainText(['Check if open to you', 'On-site']);
+    await expect(results.jobTitled('QA Engineer (m/f/d)').badges).toContainText(['Verification required', 'On-site']);
   });
+});
+
+test('feedback ranks by the own choices once that is switched on, and can be forgotten @mobile', async ({
+  cv,
+  profile,
+  results,
+  settings,
+  app,
+  page,
+}) => {
+  await cv.useSample('software-tester');
+  await profile.findJobs();
+  await results.searchFinished();
+  const card = results.jobTitled('Senior QA Automation Engineer');
+  const score = await card.score.textContent();
+  await card.choose(/^Relevant job$/);
+  await expect(app.status).toContainText('Noted: relevant job');
+
+  await settings.open();
+  await settings.root.getByLabel('Learn from my choices').check();
+  await expect(page.getByTestId('signals')).toContainText('you called relevant 1');
+  await app.open('Discover Jobs');
+  await expect(card.root.getByTestId('preference')).toContainText('Ranked higher by your choices');
+  await expect(card.score).toHaveText(score ?? '');
+
+  await settings.open();
+  await settings.root.getByRole('button', { name: 'Forget what was learned' }).click();
+  await app.confirm('Forget it');
+  await expect(settings.root).toContainText('Nothing learned yet');
 });

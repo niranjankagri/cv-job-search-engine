@@ -28,6 +28,10 @@
   .score .number {
     font-size: 1.15rem;
   }
+  .standing {
+    flex-flow: row wrap;
+    justify-content: space-between;
+  }
   .toolbar input[type='search'] {
     width: 100%;
   }
@@ -42,5 +46,31 @@
   }
   .bars {
     grid-template-columns: fit-content(8rem) minmax(2rem, 1fr) auto;
+  }
+}
+
+/* The explanation of a score: the note goes below its number. */
+@media (max-width: 640px) {
+  .breakdown,
+  .breakdown tbody {
+    display: block;
+  }
+  .breakdown tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    border-bottom: 1px solid var(--line);
+  }
+  .breakdown th,
+  .breakdown td {
+    border: none;
+    overflow-wrap: anywhere;
+  }
+  .breakdown td:last-child {
+    grid-column: 1 / -1;
+    padding-top: 0;
+    color: var(--muted);
+  }
+  .breakdown td:last-child:empty {
+    display: none;
   }
 }

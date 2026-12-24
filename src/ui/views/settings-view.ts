@@ -1,20 +1,36 @@
 /** Settings: look, how jobs are scored, privacy, and the user's data (backup, restore, delete). */
+import { allSignals } from '../../app/actions/recommendation-actions';
 import type { Theme } from '../../app/settings';
+import { FEEDBACK } from '../../recommend/feedback';
+import { STRENGTHS, type Strength } from '../../recommend/preferences';
+import { DEFAULT_LIMITS, type ScoreLimits } from '../../match/limits';
 import { DEFAULT_WEIGHTS, type Weights } from '../../match/scorer';
 import { confirmDialog } from '../components/dialog';
 import { button, checkbox, selectField } from '../components/forms';
-import { dateText, h } from '../dom';
+import { dateText, h, jobName } from '../dom';
 import { downloadFile } from '../download';
 import { changed, type ViewFactory } from '../view';
 
 const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
   skills: 'Skills',
   title: 'Role',
+  duties: 'Responsibilities',
   level: 'Experience and level',
   place: 'Location',
   age: 'Freshness of the posting',
   background: 'Industry and leadership',
   salary: 'Salary',
+};
+
+const LIMIT_LABEL: Readonly<Record<keyof ScoreLimits, string>> = {
+  unrelated: 'Another profession',
+  genericSkills: 'Only general skills in common',
+  missingRequired: 'Several required skills missing',
+  thinPosting: 'A posting that says very little',
+  language: 'A required language you lack',
+  careerStart: 'For beginners, and you are experienced',
+  overqualified: 'Below your level, or not one you chose',
+  underqualified: 'Far above your experience',
 };
 
 const KIND = { cv: 'CV', resume: 'Resume', letter: 'Cover letter' } as const;
@@ -23,15 +39,15 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
   const state = controller.store.get();
   const { settings, documents, assistantReady, server, accessCode } = state;
   const set = controller.data.setSettings.bind(controller.data);
+  const signals = settings.learnPreferences ? allSignals(state) : [];
+  const feedback = Object.entries(state.feedback);
   const total = Object.values(settings.weights).reduce((sum, weight) => sum + weight, 0) || 1;
 
-  const weight = (name: keyof Weights): HTMLElement => {
-    const value = settings.weights[name];
-    const id = `weight-${name}`;
-    return h(
+  const slider = (id: string, label: string, value: number, note: string, onChange: (value: number) => void) =>
+    h(
       'div',
       { class: 'weight' },
-      h('label', { for: id }, WEIGHT_LABEL[name]),
+      h('label', { for: id }, label),
       h('input', {
         id,
         type: 'range',
@@ -39,10 +55,20 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
         max: 100,
         step: 5,
         value: String(value),
-        onchange: (e: Event) =>
-          set({ weights: { ...settings.weights, [name]: Number((e.target as HTMLInputElement).value) } }),
+        onchange: (e: Event) => onChange(Number((e.target as HTMLInputElement).value)),
       }),
-      h('span', { class: 'hint' }, `${Math.round((100 * value) / total)}%`),
+      h('span', { class: 'hint' }, note),
+    );
+  const weight = (name: keyof Weights): HTMLElement => {
+    const value = settings.weights[name];
+    return slider(`weight-${name}`, WEIGHT_LABEL[name], value, `${Math.round((100 * value) / total)}%`, (next) =>
+      set({ weights: { ...settings.weights, [name]: next } }),
+    );
+  };
+  const limit = (name: keyof ScoreLimits): HTMLElement => {
+    const value = settings.limits[name];
+    return slider(`limit-${name}`, LIMIT_LABEL[name], value, value === 100 ? 'off' : String(value), (next) =>
+      set({ limits: { ...settings.limits, [name]: next } }),
     );
   };
 
@@ -96,10 +122,101 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       h(
         'p',
         { class: 'hint' },
-        'Something a posting does not mention is left out of its score. A missing required language and an unrelated profession always limit it.',
+        'Something a posting does not mention is left out of its score. The limits below apply after the weights.',
       ),
       ...(Object.keys(DEFAULT_WEIGHTS) as (keyof Weights)[]).map(weight),
       button('Back to the usual weights', () => set({ weights: DEFAULT_WEIGHTS })),
+    ),
+    section(
+      'limits-heading',
+      'Highest score for a serious mismatch',
+      h(
+        'p',
+        { class: 'hint' },
+        'Such a job may share many skills with you and still be the wrong one. 70 and more is a strong match, 50 a good one; 100 means no limit.',
+      ),
+      ...(Object.keys(DEFAULT_LIMITS) as (keyof ScoreLimits)[]).map(limit),
+      button('Back to the usual limits', () => set({ limits: DEFAULT_LIMITS })),
+    ),
+    section(
+      'recommendations-heading',
+      'Personal recommendations',
+      h(
+        'p',
+        { class: 'hint' },
+        'Jobs you save, dismiss, apply to or comment on can change the order of your results. It is worked out in this browser. Scores stay as they are, no job is hidden by it, and a job you cannot take is never moved up.',
+      ),
+      checkbox('learn', 'Learn from my choices', settings.learnPreferences, (learnPreferences) =>
+        set({ learnPreferences }),
+      ),
+      settings.learnPreferences
+        ? selectField(
+            'strength',
+            'How much it may change the order',
+            [
+              ['light', `A little (${STRENGTHS.light} points)`],
+              ['normal', `Clearly (${STRENGTHS.normal} points)`],
+              ['strong', `Strongly (${STRENGTHS.strong} points)`],
+            ],
+            settings.preferenceStrength,
+            (strength) => set({ preferenceStrength: strength as Strength }),
+          )
+        : null,
+      settings.learnPreferences
+        ? signals.length
+          ? h(
+              'ul',
+              { class: 'plain-list signals', 'data-testid': 'signals' },
+              signals.map((signal) =>
+                h(
+                  'li',
+                  {},
+                  checkbox(
+                    `signal-${signal.id}`,
+                    [
+                      h('strong', {}, `${signal.label}: ${signal.weight > 0 ? 'higher' : 'lower'} `),
+                      h('span', { class: 'hint' }, `(${signal.because})`),
+                    ],
+                    !state.mutedSignals.includes(signal.id),
+                    (on) => controller.recommendations.setMuted(signal.id, !on),
+                  ),
+                ),
+              ),
+            )
+          : h('p', { class: 'hint' }, 'Nothing learned yet. Save jobs, or use "More" on a job to say what suits you.')
+        : null,
+      feedback.length
+        ? h(
+            'details',
+            { 'data-testid': 'feedback' },
+            h('summary', {}, `Your feedback (${feedback.length})`),
+            h(
+              'ul',
+              { class: 'plain-list' },
+              feedback.map(([id, { kind, facts }]) =>
+                h(
+                  'li',
+                  {},
+                  `${FEEDBACK[kind]}: ${jobName(facts.title, facts.company)} `,
+                  button('Take back', () => controller.recommendations.withdraw(id), {
+                    css: 'link',
+                    'aria-label': `Take back feedback on ${facts.title}`,
+                  }),
+                ),
+              ),
+            ),
+          )
+        : null,
+      feedback.length || state.mutedSignals.length
+        ? button('Forget what was learned', () =>
+            confirmDialog(
+              'Forget your feedback?',
+              'Your feedback on jobs is removed. Saved jobs and applications are kept.',
+              'Forget it',
+              () => controller.recommendations.reset(),
+            ),
+          )
+        : null,
     ),
     section(
       'privacy-heading',
@@ -267,6 +384,17 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
   );
   return {
     element,
-    update: (next, before) => !changed(next, before, 'settings', 'documents', 'assistantReady', 'server', 'accessCode'),
+    update: (next, before) =>
+      !changed(
+        next,
+        before,
+        'settings',
+        'documents',
+        'feedback',
+        'mutedSignals',
+        'assistantReady',
+        'server',
+        'accessCode',
+      ),
   };
 };

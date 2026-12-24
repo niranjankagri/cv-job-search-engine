@@ -78,11 +78,13 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
   };
   menu.addEventListener('click', () => openMenu(!nav.classList.contains('open')));
 
+  const undo = h('span', {});
   const status = h('p', { role: 'status', 'aria-live': 'polite', 'data-testid': 'status' });
   const toast = h(
     'div',
     { class: 'status no-print' },
     status,
+    undo,
     button('×', () => toast.classList.add('gone'), { css: 'icon-button', 'aria-label': 'Close message' }),
   );
   const main = h('main', { id: 'main' });
@@ -182,9 +184,10 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
   };
 
   let hiding: ReturnType<typeof setTimeout> | undefined;
-  const showStatus = ({ status: { kind, message } }: AppState) => {
+  const showStatus = ({ status: { kind, message, undo: takeBack } }: AppState) => {
     clearTimeout(hiding);
     status.textContent = message;
+    mount(undo, takeBack ? button('Undo', takeBack, { css: 'link', 'data-testid': 'undo' }) : null);
     toast.className = `status no-print ${kind}${message ? '' : ' gone'}`;
     root.setAttribute('aria-busy', kind === 'busy' ? 'true' : 'false');
     if (message && kind === 'idle') hiding = setTimeout(() => toast.classList.add('gone'), MESSAGE_TIME);

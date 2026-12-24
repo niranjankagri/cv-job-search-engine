@@ -191,3 +191,29 @@ dd {
     grid-template-columns: 1fr;
   }
 }
+.coverage {
+  margin: 0.5rem 0 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.coverage .bar-track {
+  display: block;
+  margin: 0.4rem 0;
+}
+.coverage p {
+  margin: 0;
+}
+.skill-overview {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+}
+.skill-overview dt {
+  color: var(--muted);
+}
+.skill-overview dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

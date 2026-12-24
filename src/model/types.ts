@@ -8,6 +8,8 @@ import type { Level } from '../knowledge/titles';
 import type { Eligibility } from '../match/eligibility';
 import type { ArrangementKind } from '../match/arrangement';
 import type { EmploymentType } from '../match/employment';
+import type { Indicators } from '../match/indicators';
+import type { UnitResult } from '../match/coverage';
 import type { JobFeatures } from '../match/job-features';
 
 /** Where a skill in the profile came from: shown in the profile editor so the user knows what to check. */
@@ -55,6 +57,10 @@ export interface WorkPreference {
   readonly employment?: readonly EmploymentType[];
   readonly noticeWeeks?: number;
   readonly salary?: { readonly min: number; readonly currency: string };
+  /** Levels the person wants. Not set: their own and the next ones. */
+  readonly levels?: readonly Level[];
+  /** Also content with jobs below their level, such as entry-level ones. */
+  readonly lowerLevels?: boolean;
 }
 
 /** What the engine knows about the person: built from the CV, then edited by the user. */
@@ -176,16 +182,23 @@ export interface ScoredJob {
   readonly verdict: Verdict;
   readonly blocked: boolean;
   readonly excluded: boolean;
+  /** Named in the posting and in the profile. */
   readonly matchedSkills: readonly string[];
+  /** What is asked for and not met, as the posting means it ("Java or Ruby"). The other lists of missing skills too. */
   readonly missingSkills: readonly string[];
   readonly reasons: readonly Reason[];
   readonly breakdown: readonly RuleResult[];
   /** Can the person take the job? Separate from the score, which says how well it fits. */
   readonly eligibility: Eligibility;
+  readonly indicators: Indicators;
+  /** Every requirement and whether it is met. */
+  readonly requirements: readonly UnitResult[];
   readonly mandatory: Coverage;
   readonly preferred: Coverage;
   readonly missingMandatory: readonly string[];
   readonly missingPreferred: readonly string[];
   /** What was read from the posting: used by filters, statistics and the match details. */
   readonly features: JobFeatures;
+  /** Moved up or down by what the user prefers, when they switched that on. The score is not changed. */
+  readonly preference?: { readonly points: number; readonly reasons: readonly string[] };
 }

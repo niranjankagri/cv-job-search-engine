@@ -9,10 +9,14 @@
  * 4. the rest is cut at commas and "and"; a part without a cue word takes the one that governs it: a cue in front
  *    ("must have A, B") covers what follows, a cue behind ("A, B are required") covers what came before.
  * A skill without any cue is "mentioned": the posting names it but does not say it is required.
+ *
+ * Skills joined by "or" are one requirement with alternatives (match/skill-groups.ts): whoever has Java meets "Java or
+ * Ruby" completely.
  */
 import { skillMatcher } from '../knowledge';
 import { normalizeText } from '../knowledge/term-matcher';
 import { quote } from './sentences';
+import { ONE_IS_ENOUGH, groupsIn, type Alternatives } from './skill-groups';
 
 export type Necessity = 'mandatory' | 'preferred' | 'mentioned' | 'unnecessary';
 
@@ -21,6 +25,24 @@ export interface SkillRequirement {
   readonly necessity: Necessity;
   /** The sentence that says so. */
   readonly evidence: string;
+}
+
+/** One thing a posting asks for: a single skill, or some out of several. */
+export interface RequirementUnit {
+  readonly skills: readonly string[];
+  /** How many of the skills are enough. */
+  readonly needed: number;
+  /** "or equivalent": another skill of the same kind counts as well. */
+  readonly open: boolean;
+  readonly necessity: Necessity;
+  readonly evidence: string;
+}
+
+export interface Requirements {
+  /** Every skill with its necessity, in order of first appearance. */
+  readonly skills: readonly SkillRequirement[];
+  /** The same, as the posting means it: alternatives in one unit. Unnecessary skills are not in it. */
+  readonly units: readonly RequirementUnit[];
 }
 
 const NEED = 'required|needed|necessary|expected|a requirement|erforderlich|n[öo]tig|notwendig';
@@ -65,6 +87,9 @@ const HEADINGS: ReadonlyArray<[Necessity, RegExp]> = [
     /^(?:(?:key|your|main|the)\s+)*(?:responsibilit|duties|tasks|role\b|mission|benefits|perks|what (?:you(?:'ll| will)? (?:do|get|bring)|we offer)|we offer|about\b|who we are|(?:our |tech )?stack|technologies|how to apply|aufgaben|wir bieten|ihre aufgaben)/i,
   ],
 ];
+
+/** Not after "e.g." and the like. */
+const SENTENCE_END = /(?:(?<!\b(?:e\.\s?g|i\.\s?e|z\.\s?b))[.!?](?=\s|$)|;)/gi;
 
 interface Piece {
   readonly start: number;
@@ -138,13 +163,72 @@ function readClause(clause: Piece, hits: readonly Hit[], fallback: Necessity): M
   return result;
 }
 
-/** All dictionary skills of a posting with their necessity, in order of first appearance. */
-export function skillRequirements(title: string, tags: readonly string[], description: string): SkillRequirement[] {
+/** A group of alternatives as a requirement; undefined when the posting says that they are not needed. */
+function unitOf(
+  { hits, needed, open }: Alternatives<Hit>,
+  necessities: ReadonlyMap<Hit, Necessity>,
+  sentence: string,
+): RequirementUnit | undefined {
+  const stated = hits.map((hit) => necessities.get(hit) ?? 'mentioned');
+  if (stated.includes('unnecessary')) return undefined;
+  const necessity = stated.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  const skills = [...new Set(hits.map((hit) => hit.name))];
+  return { skills, needed: Math.min(needed, skills.length), open, necessity, evidence: quote(sentence.trim()) };
+}
+
+/** Single skills and groups of alternatives as units, without saying the same thing twice. */
+function unitsOf(
+  skills: ReadonlyMap<string, SkillRequirement>,
+  singles: ReadonlyMap<string, SkillRequirement>,
+  groups: readonly RequirementUnit[],
+): RequirementUnit[] {
+  // "Java is a must" makes "Java or Python" elsewhere pointless; a mere mention of Java does not.
+  const alone = (name: string, group: RequirementUnit): boolean => {
+    const single = singles.get(name);
+    if (!single) return false;
+    const [own, shared] = [RANK[single.necessity], RANK[group.necessity]];
+    return single.necessity === 'mentioned' ? own > shared : own >= shared;
+  };
+  const byKey = new Map<string, RequirementUnit>();
+  /** Alternatives to a skill that is asked for anyway: not a requirement unless named on their own. */
+  const settled = new Set<string>();
+  for (const group of groups) {
+    if (group.needed === 1 && group.skills.some((name) => alone(name, group))) {
+      group.skills.forEach((name) => settled.add(name));
+      continue;
+    }
+    const key = `${[...group.skills].sort().join('|')}#${group.needed}`;
+    const known = byKey.get(key);
+    if (!known || RANK[group.necessity] > RANK[known.necessity]) byKey.set(key, group);
+  }
+  const units: RequirementUnit[] = [];
+  const placed = new Set<RequirementUnit>();
+  for (const { name, necessity, evidence } of skills.values()) {
+    const own = [...byKey.values()].filter((group) => group.skills.includes(name));
+    for (const group of own) {
+      if (!placed.has(group)) units.push(group);
+      placed.add(group);
+    }
+    if (own.length === 0 && necessity !== 'unnecessary' && (singles.has(name) || !settled.has(name)))
+      units.push({ skills: [name], needed: 1, open: false, necessity, evidence });
+  }
+  return units;
+}
+
+/** What a posting asks for: all dictionary skills with their necessity, and which of them are alternatives. */
+export function readRequirements(title: string, tags: readonly string[], description: string): Requirements {
   const found = new Map<string, SkillRequirement>();
-  const note = (name: string, necessity: Necessity, evidence: string) => {
-    const known = found.get(name);
+  /** The skills named outside a group of alternatives. */
+  const singles = new Map<string, SkillRequirement>();
+  const groups: RequirementUnit[] = [];
+  const noteIn = (map: Map<string, SkillRequirement>, name: string, necessity: Necessity, evidence: string) => {
+    const known = map.get(name);
     if (!known || RANK[necessity] > RANK[known.necessity])
-      found.set(name, { name, necessity, evidence: quote(evidence.trim()) });
+      map.set(name, { name, necessity, evidence: quote(evidence.trim()) });
+  };
+  const note = (name: string, necessity: Necessity, evidence: string, inGroup = false) => {
+    noteIn(found, name, necessity, evidence);
+    if (!inGroup) noteIn(singles, name, necessity, evidence);
   };
   for (const text of [title, tags.join(', ')])
     for (const hit of skillMatcher().find(text)) note(hit.name, 'mentioned', text);
@@ -160,17 +244,38 @@ export function skillRequirements(title: string, tags: readonly string[], descri
       continue;
     }
     if (lineHits.length === 0) continue;
-    for (const sentence of cut(line.text, /(?:[.!?](?=\s|$)|;)/g, line.start)) {
+    const sentences = cut(line.text, SENTENCE_END, line.start);
+    for (const [i, sentence] of sentences.entries()) {
       const inside = lineHits.filter((hit) => hit.index >= sentence.start && hit.index < sentence.end);
       if (inside.length === 0) continue;
+      // "Java, Ruby. Either language is sufficient."
+      const next = sentences[i + 1];
+      const nextNamesNone = next && !lineHits.some((hit) => hit.index >= next.start && hit.index < next.end);
+      const alternatives = groupsIn(sentence, inside, !!nextNamesNone && ONE_IS_ENOUGH.test(next.text));
+      const necessities = new Map<Hit, Necessity>();
       const halves = cut(sentence.text, /\b(?:but|however|while|whereas|although)\b/gi, sentence.start);
       // "Not required, but a plus": the second half names no skill, so it belongs to the first.
       const complete = halves.every((half) => inside.some((hit) => hit.index >= half.start && hit.index < half.end));
       for (const clause of complete ? halves : [sentence]) {
         const own = inside.filter((hit) => hit.index >= clause.start && hit.index < clause.end);
-        for (const [hit, necessity] of readClause(clause, own, mode)) note(hit.name, necessity, sentence.text);
+        for (const [hit, necessity] of readClause(clause, own, mode)) necessities.set(hit, necessity);
       }
+      const grouped = new Set<Hit>();
+      for (const group of alternatives) {
+        const unit = unitOf(group, necessities, sentence.text);
+        if (!unit) continue;
+        groups.push(unit);
+        group.hits.forEach((hit) => grouped.add(hit));
+      }
+      for (const [hit, necessity] of necessities) note(hit.name, necessity, sentence.text, grouped.has(hit));
     }
   }
-  return [...found.values()];
+  return { skills: [...found.values()], units: unitsOf(found, singles, groups) };
 }
+
+/** All dictionary skills of a posting with their necessity, in order of first appearance. */
+export const skillRequirements = (
+  title: string,
+  tags: readonly string[],
+  description: string,
+): readonly SkillRequirement[] => readRequirements(title, tags, description).skills;

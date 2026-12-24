@@ -6,6 +6,8 @@ import type { Controller } from '../../app/controller';
 import type { AppState } from '../../app/store';
 import { readDetails, type ConfidenceField } from '../../cv/cv-details';
 import { companyKey, companyName, KNOWN_COMPANIES } from '../../jobs/company-catalog';
+import { ACCESS_LABEL, SITE_ACCESS } from '../../jobs/source-access';
+import { describeHealth, type SourceHealth } from '../../jobs/source-health';
 import { isAvailable, SOURCE_INFO } from '../../jobs/source-factory';
 import { cityMatcher, countryCodeOf, languageMatcher, skillMatcher } from '../../knowledge';
 import { CEFR, levelIn, type LanguageLevel } from '../../knowledge/languages';
@@ -18,7 +20,7 @@ import { chipList } from '../components/chip-list';
 import { confirmDialog, promptDialog } from '../components/dialog';
 import { countryOptions, CURRENCIES } from '../components/filter-panel';
 import { button, checkbox, checkGroup, numberField, selectField, textField } from '../components/forms';
-import { h, type Child } from '../dom';
+import { dateText, h, type Child } from '../dom';
 import { changed, type ViewFactory } from '../view';
 
 const LEVEL_LABELS: Readonly<Record<Level, string>> = {
@@ -196,6 +198,50 @@ function companies(controller: Controller, chosen: readonly CompanyBoard[]): HTM
   );
 }
 
+const healthNote = (health: SourceHealth | undefined): HTMLElement | null => {
+  const text = describeHealth(health, dateText);
+  return text ? h('span', { class: 'health' }, ` (${text})`) : null;
+};
+
+/** Which sites are searched, how, and why others are only linked. */
+const siteAccess = (): HTMLElement =>
+  h(
+    'details',
+    { class: 'panel', 'data-testid': 'site-access' },
+    h('summary', {}, 'How each job site is reached'),
+    h(
+      'p',
+      { class: 'hint' },
+      'Only interfaces that a site documents and allows are used; nothing is collected from its pages.',
+    ),
+    h(
+      'table',
+      { class: 'report-table site-table' },
+      h(
+        'thead',
+        {},
+        h(
+          'tr',
+          {},
+          ['Site', 'Way', 'Why'].map((name) => h('th', { scope: 'col' }, name)),
+        ),
+      ),
+      h(
+        'tbody',
+        {},
+        SITE_ACCESS.map((site) =>
+          h(
+            'tr',
+            {},
+            h('th', { scope: 'row' }, site.name),
+            h('td', {}, ACCESS_LABEL[site.access]),
+            h('td', {}, site.why),
+          ),
+        ),
+      ),
+    ),
+  );
+
 export const profileView: ViewFactory = ({ controller, now }) => {
   const state = controller.store.get();
   const { profile, cvText } = state;
@@ -217,7 +263,8 @@ export const profileView: ViewFactory = ({ controller, now }) => {
   const flag = (
     id: string,
     label: string,
-    name: 'remote' | 'onsite' | 'relocate' | 'hybrid' | 'needsVisa' | 'wantsRelocationHelp' | 'englishOnly',
+    name:
+      'remote' | 'onsite' | 'relocate' | 'hybrid' | 'needsVisa' | 'wantsRelocationHelp' | 'englishOnly' | 'lowerLevels',
     fallback = false,
   ) => checkbox(id, label, preference[name] ?? fallback, (on) => prefer({ [name]: on }));
 
@@ -277,6 +324,19 @@ export const profileView: ViewFactory = ({ controller, now }) => {
         (relevantYears) => update({ relevantYears }),
         { max: 50, step: 0.5, hint: 'Compared with the years a job asks for.' },
       ),
+    ),
+    h(
+      'fieldset',
+      { class: 'where', 'data-testid': 'wanted-levels' },
+      h('legend', {}, 'Levels you want'),
+      checkGroup(
+        'pref-levels',
+        'Only these levels (none: yours and the next ones)',
+        LEVELS.map((level) => [level, LEVEL_LABELS[level]] as const),
+        preference.levels ?? [],
+        (levels) => prefer({ levels }),
+      ),
+      flag('pref-lower', 'Also jobs below my level, such as entry-level ones', 'lowerLevels'),
     ),
     checkbox('leadership', 'I have led people', profile.leadership ?? false, (leadership) => update({ leadership })),
 
@@ -486,14 +546,19 @@ export const profileView: ViewFactory = ({ controller, now }) => {
       { class: 'boards' },
       h('legend', {}, 'Job boards to search'),
       SOURCE_INFO.filter((info) => isAvailable(info, state.server)).map((info) =>
-        checkbox(`source-${info.id}`, `${info.name}: ${info.description}`, state.sources.includes(info.id), (on) =>
-          controller.setSources(on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id)),
+        checkbox(
+          `source-${info.id}`,
+          [`${info.name}: ${info.description}`, healthNote(state.health[info.name])],
+          state.sources.includes(info.id),
+          (on) =>
+            controller.setSources(on ? [...state.sources, info.id] : state.sources.filter((id) => id !== info.id)),
         ),
       ),
       state.serverWaking
         ? h('p', { class: 'hint', role: 'status' }, 'More boards appear when the server is awake (up to a minute).')
         : null,
     ),
+    siteAccess(),
     companies(controller, state.companies),
     cvText ? cvDetails(controller, cvText, now()) : null,
 

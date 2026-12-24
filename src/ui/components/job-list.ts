@@ -27,6 +27,8 @@ const sameResult = (a: ScoredJob, b: ScoredJob): boolean =>
   (a.job === b.job &&
     a.score === b.score &&
     a.blocked === b.blocked &&
+    a.preference?.reasons.join() === b.preference?.reasons.join() &&
+    a.preference?.points === b.preference?.points &&
     a.reasons.length === b.reasons.length &&
     a.reasons.every((reason, i) => reason.text === b.reasons[i]?.text) &&
     a.matchedSkills.join() === b.matchedSkills.join() &&
@@ -80,9 +82,11 @@ export class JobList {
     const { controller, now } = this.context;
     const saved = job.id in state.saved;
     const dismissed = state.dismissed.includes(job.id);
+    const compared = state.compared.includes(job.id);
     const isNew = state.fresh.has(job.id);
     const { compactCards: compact, showLogos: showLogo } = state.settings;
-    const key = [state.assistantReady, saved, dismissed, isNew, compact, showLogo].join();
+    const feedback = state.feedback[job.id]?.kind;
+    const key = [feedback, state.assistantReady, saved, dismissed, compared, isNew, compact, showLogo].join();
     const before = this.cards.get(job.id);
     if (
       before &&
@@ -99,7 +103,9 @@ export class JobList {
       result,
       saved,
       dismissed,
+      compared,
       isNew,
+      feedback,
       applications: state.applications,
       compact,
       showLogo,
@@ -118,6 +124,8 @@ export class JobList {
         onResume: () => controller.createResumeForJob(job),
         onLetter: () => controller.letters.createForJob(job),
         onDismiss: () => controller.search.setDismissed(job.id, !dismissed),
+        onCompare: () => controller.search.setCompared(job.id, !compared),
+        onFeedback: (kind) => controller.recommendations.give(job, kind),
         onStatus: (status) => controller.tracker.setStatus(job, status),
       },
     });

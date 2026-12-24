@@ -12,6 +12,7 @@
 import { familyLabel, relation, type FamilyRelation } from '../../knowledge/role-families';
 import { roleWords } from '../../knowledge/titles';
 import type { RuleResult } from '../../model/types';
+import { DEFAULT_LIMITS } from '../limits';
 import type { RuleContext, ScoringRule } from './rule';
 
 export function titleSimilarity(a: string, b: string): number {
@@ -29,7 +30,7 @@ export function titleSimilarity(a: string, b: string): number {
 }
 
 /** Highest score for a job in a profession unrelated to every one of the person's. */
-export const UNRELATED_CAP = 29;
+export const UNRELATED_CAP = DEFAULT_LIMITS.unrelated;
 /** Two titles of one profession are at least this alike ("SDET" and "QA Lead"). */
 const SAME_FAMILY = 0.6;
 
@@ -37,7 +38,7 @@ export class TitleRule implements ScoringRule {
   readonly name = 'title';
   readonly max = 25;
 
-  evaluate({ job, features, index }: RuleContext): RuleResult {
+  evaluate({ job, features, index, limits = DEFAULT_LIMITS }: RuleContext): RuleResult {
     const titles = index.profile.titles.slice(0, 5);
     if (titles.length === 0) {
       return {
@@ -49,16 +50,20 @@ export class TitleRule implements ScoringRule {
     }
     let best = { title: '', similarity: 0 };
     const relations: FamilyRelation[] = [];
+    let unclear = 0;
     for (const title of titles) {
       const related = relation(index.families.get(title), features.family);
       relations.push(related);
       const words = related === 'unrelated' ? 0 : titleSimilarity(title, job.title);
+      if (related === 'unknown') unclear = Math.max(unclear, words);
       const similarity = related === 'same' ? Math.max(words, SAME_FAMILY) : words;
       if (similarity > best.similarity) best = { title, similarity };
     }
-    if (features.family && relations.every((related) => related === 'unrelated')) {
+    // Titles whose profession is not clear ("Consultant") only speak for the job when they are alike.
+    const known = relations.filter((related) => related !== 'unknown');
+    if (features.family && known.length > 0 && known.every((r) => r === 'unrelated') && unclear < 0.5) {
       const reason = `A different profession (${familyLabel(features.family)}): score capped`;
-      return { rule: this.name, points: 0, max: this.max, reasons: [], cap: { max: UNRELATED_CAP, reason } };
+      return { rule: this.name, points: 0, max: this.max, reasons: [], cap: { max: limits.unrelated, reason } };
     }
     const points = Math.round(this.max * best.similarity * 10) / 10;
     const percent = Math.round(best.similarity * 100);

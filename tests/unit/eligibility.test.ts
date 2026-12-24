@@ -32,9 +32,12 @@ const inBerlin = (text = '') =>
 describe('moving abroad', () => {
   it('visa: offered, refused, contradictory or not mentioned', () => {
     expect(judge(inBerlin('We offer visa sponsorship.'), mover())).toEqual({
-      status: 'eligible',
+      status: 'sponsorship',
       issues: [],
+      moves: true,
       abroad: true,
+      scope: 'onsite',
+      basis: { text: 'Offers visa sponsorship for Germany', evidence: 'We offer visa sponsorship.' },
     });
     expect(issue(inBerlin('We do not offer visa sponsorship.'), mover(), 'visa')).toMatchObject({
       kind: 'blocks',
@@ -58,7 +61,8 @@ describe('moving abroad', () => {
 
   it('no visa question where the person may already work', () => {
     expect(judge(inBerlin(), mover({ authorizedCountries: ['DE'] }))).toMatchObject({
-      status: 'eligible',
+      status: 'relocation',
+      moves: true,
       abroad: false,
     });
   });
@@ -72,15 +76,18 @@ describe('moving abroad', () => {
     ).toBeUndefined();
   });
 
-  it('only English wanted: a posting that needs German is out', () => {
+  it('a language the person lacks has to be asked about; when only English is wanted the job is out', () => {
     expect(issue(inBerlin('Fluent German is required.'), mover(), 'language')?.kind).toBe('blocks');
-    expect(issue(inBerlin('Fluent German is required.'), mover({ englishOnly: false }), 'language')).toBeUndefined();
+    expect(issue(inBerlin('Fluent German is required.'), mover({ englishOnly: false }), 'language')).toMatchObject({
+      kind: 'check',
+      text: 'Asks for German, not at B2+ in your profile',
+    });
   });
 
-  it('remote within a target country is open after the move, elsewhere closed', () => {
+  it('remote within a target country needs the move first, elsewhere it is closed', () => {
     const remote = (place: string) => judge(aJob().titled('SDET').remoteFor(place).build(), mover()).status;
     expect([remote('Germany'), remote('United States'), remote('India'), remote('Worldwide')]).toEqual([
-      'eligible',
+      'check',
       'ineligible',
       'eligible',
       'eligible',

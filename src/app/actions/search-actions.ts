@@ -1,4 +1,5 @@
 /** Searching the boards, ranking what they answer, and choosing what is shown. */
+import { MAX_COMPARED } from '../../insights/comparison';
 import { cachedClient, NotCachedError, type AnswerInfo, type ResponseCache } from '../../jobs/cache';
 import { companyKey, companyName } from '../../jobs/company-catalog';
 import type { HttpClient } from '../../jobs/http';
@@ -6,12 +7,16 @@ import { buildQuery } from '../../jobs/query-builder';
 import { retryingClient } from '../../jobs/retry';
 import { search, searchVerdict, type SearchResult, type SourceOutcome } from '../../jobs/search-service';
 import { searchPlaces } from '../../jobs/web-search';
+import { nextHealth } from '../../jobs/source-health';
 import { createSources, isAvailable } from '../../jobs/source-factory';
 import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../jobs/sources/company-boards';
 import type { JobSource, SearchQuery } from '../../jobs/sources/source';
+import { personalise, STRENGTHS } from '../../recommend/preferences';
+import { activeSignals } from './recommendation-actions';
 import type { Scorer } from '../../match/scorer';
 import type { BoardId, CompanyBoard, Profile } from '../../model/types';
-import { DEFAULT_FILTERS, type Filters } from '../filters';
+import type { JobDatasetId } from '../../insights/datasets';
+import { datasetFilters, DEFAULT_FILTERS, isNarrowed, type Filters } from '../filters';
 import type { SeenJobs } from '../storage';
 import { keep, newId, type ActionContext } from './context';
 
@@ -23,7 +28,7 @@ const SEEN_FOR = 90 * DAY;
 
 /** What the page says when a search has ended. */
 function summaryOf(outcomes: readonly SourceOutcome[]): { kind: 'idle' | 'error'; message: string } {
-  const failed = outcomes.filter((o) => o.error).map((o) => o.name);
+  const failed = outcomes.filter((o) => o.error || o.stale).map((o) => o.name);
   switch (searchVerdict(outcomes)) {
     case 'all-failed':
       return {
@@ -38,7 +43,10 @@ function summaryOf(outcomes: readonly SourceOutcome[]): { kind: 'idle' | 'error'
     case 'no-jobs':
       return { kind: 'idle', message: 'The boards answered, but had no jobs for these roles.' };
     case 'found':
-      return { kind: 'idle', message: '' };
+      return {
+        kind: 'idle',
+        message: failed.length ? `${failed.join(', ')} did not answer; showing the jobs from before.` : '',
+      };
   }
 }
 
@@ -69,7 +77,7 @@ export class SearchActions {
       this.cache,
       (url) => ttlByHost.get(new URL(url).host) ?? 3 * 3_600_000,
       () => this.context.now().getTime(),
-      { onAnswer: (url, info) => this.answers.set(url, info) },
+      { onAnswer: (url, info) => this.answers.set(url, info), rescueMs: RESTORE_FOR },
     );
   }
 
@@ -130,6 +138,7 @@ export class SearchActions {
     const { seen, fresh: found } = this.remember(result, searchedAt);
     storage.save('searchedAt', searchedAt);
     storage.save('seen', seen);
+    keep(this.context, 'health', nextHealth(store.get().health, result.outcomes, now()));
     store.update({
       jobs: result.jobs,
       outcomes: result.outcomes,
@@ -181,7 +190,11 @@ export class SearchActions {
     });
     // The user may have started a search in the meantime.
     if (result.jobs.length === 0 || store.get().search || store.get().jobs.length > 0) return;
-    store.update({ jobs: result.jobs, outcomes: result.outcomes.filter((o) => !o.error) });
+    // The same jobs are "new" as before the reload: those first seen in the last search, unless it was the only one.
+    const { seen } = store.get();
+    const first = Object.values(seen).every((at) => at === searchedAt);
+    const fresh = new Set(first ? [] : Object.keys(seen).filter((id) => seen[id] === searchedAt));
+    store.update({ jobs: result.jobs, fresh, outcomes: result.outcomes.filter((o) => !o.error) });
     this.rescore();
   }
 
@@ -191,7 +204,13 @@ export class SearchActions {
     // Saved jobs stay visible in "Saved" even when a new search no longer returns them.
     const ids = new Set(jobs.map((job) => job.id));
     const all = [...jobs, ...Object.values(saved).filter((job) => !ids.has(job.id))];
-    this.context.store.update({ results: this.scorer.scoreAll(all, profile) });
+    const known = new Set(all.map((job) => job.id));
+    const { compared, settings } = this.context.store.get();
+    const scored = this.scorer.scoreAll(all, profile);
+    this.context.store.update({
+      results: personalise(scored, activeSignals(this.context.store.get()), STRENGTHS[settings.preferenceStrength]),
+      ...(compared.every((id) => known.has(id)) ? {} : { compared: compared.filter((id) => known.has(id)) }),
+    });
   }
 
   setSources(sources: readonly BoardId[]): void {
@@ -230,7 +249,31 @@ export class SearchActions {
 
   clearFilters(): void {
     const { sort, savedOnly } = this.context.store.get().filters;
+    this.remindOfFilters();
     keep(this.context, 'filters', { ...DEFAULT_FILTERS, sort, savedOnly });
+  }
+
+  /** Shows exactly the jobs of a dashboard number. The search that was on the page can be brought back. */
+  openDataset(id: JobDatasetId, change: Partial<Filters> = {}): void {
+    const { sort } = this.context.store.get().filters;
+    this.remindOfFilters();
+    keep(this.context, 'filters', datasetFilters(id, { sort, ...change }));
+    this.context.goTo('results');
+  }
+
+  /** Back to the filters from before `openDataset` or `clearFilters`. */
+  restoreFilters(): void {
+    const { previousFilters, filters } = this.context.store.get();
+    if (!previousFilters) return;
+    keep(this.context, 'filters', { ...previousFilters, sort: filters.sort });
+    keep(this.context, 'previousFilters', undefined);
+  }
+
+  /** From one dashboard number to the next the search before both stays the one to go back to. */
+  private remindOfFilters(): void {
+    const { filters } = this.context.store.get();
+    if (filters.dataset) return;
+    keep(this.context, 'previousFilters', isNarrowed(filters) || filters.savedOnly ? filters : undefined);
   }
 
   savePreset(name: string): void {
@@ -238,6 +281,7 @@ export class SearchActions {
     if (!name.trim()) return;
     const others = presets.filter((p) => p.name.toLowerCase() !== name.trim().toLowerCase());
     keep(this.context, 'presets', [...others, { id: newId(this.context.now()), name: name.trim(), filters }]);
+    this.context.say(`Saved as "${name.trim()}". You find it below the filters.`);
   }
 
   usePreset(id: string): void {
@@ -257,6 +301,24 @@ export class SearchActions {
   setDismissed(jobId: string, on: boolean): void {
     const rest = this.context.store.get().dismissed.filter((id) => id !== jobId);
     keep(this.context, 'dismissed', on ? [...rest, jobId] : rest);
+    const job = this.context.store.get().results.find((r) => r.job.id === jobId)?.job;
+    if (job && on) this.context.say(`"${job.title}" is hidden.`, () => this.setDismissed(jobId, false));
+    if (job && !on) this.context.say(`"${job.title}" is back in the list.`);
+  }
+
+  /** Puts a job into the comparison, or takes it out. */
+  setCompared(jobId: string, on: boolean): void {
+    const { store } = this.context;
+    const rest = store.get().compared.filter((id) => id !== jobId);
+    if (on && rest.length >= MAX_COMPARED) {
+      this.context.fail(`You can compare ${MAX_COMPARED} jobs at a time. Take one out first.`);
+      return;
+    }
+    store.update({ compared: on ? [...rest, jobId] : rest });
+  }
+
+  clearCompared(): void {
+    this.context.store.update({ compared: [] });
   }
 
   /** Forgets the kept answers of the boards. */

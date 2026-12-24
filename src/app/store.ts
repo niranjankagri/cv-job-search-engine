@@ -4,16 +4,20 @@
  * and new value of the part it shows.
  */
 import type { ServerInfo } from '../jobs/relay';
+import type { HealthByName } from '../jobs/source-health';
 import type { SourceOutcome } from '../jobs/search-service';
 import type { LetterOptions } from '../letter/letter';
 import type { BoardId, CompanyBoard, Job, Profile, ScoredJob } from '../model/types';
 import type { JobTarget } from '../resume/requirement';
+import type { Feedback } from '../recommend/feedback';
 import type { Resume } from '../resume/resume';
 import type { TailoredResume } from '../resume/tailor';
 import type { TemplateId } from '../resume/templates';
 import type { Applications } from '../tracker/application';
 import type { StoredDocument } from './documents';
-import { hiddenCheck, sortResults, type FilterContext, type Filters, type HiddenBy } from './filters';
+import type { ApplicationDatasetId } from '../insights/datasets';
+import type { Range } from '../insights/statistics';
+import { activeFilters, hiddenCheck, sortResults, type FilterContext, type Filters, type HiddenBy } from './filters';
 import type { Settings } from './settings';
 import type { InterviewNotes, NamedProfile, SearchPreset, SeenJobs } from './storage';
 
@@ -67,6 +71,8 @@ export interface InterviewFor {
 export interface Status {
   readonly kind: 'idle' | 'busy' | 'error';
   readonly message: string;
+  /** Takes back what the message is about. */
+  readonly undo?: () => void;
 }
 
 /** A search that is still running. */
@@ -92,10 +98,22 @@ export interface AppState {
   readonly seen: SeenJobs;
   readonly results: readonly ScoredJob[];
   readonly outcomes: readonly SourceOutcome[];
+  readonly health: HealthByName;
   readonly filters: Filters;
+  /** The filters before a dashboard number was opened or the filters were cleared, to go back to. */
+  readonly previousFilters?: Filters;
+  /** Applications opened from the dashboard. */
+  readonly applicationSet?: { readonly id: ApplicationDatasetId; readonly range: Range };
   readonly presets: readonly SearchPreset[];
   readonly saved: Readonly<Record<string, Job>>;
   readonly dismissed: readonly string[];
+  /** What the user said about jobs, by job id. */
+  readonly feedback: Readonly<Record<string, Feedback>>;
+  readonly mutedSignals: readonly string[];
+  /** When each kind of report was last opened. */
+  readonly reports: Readonly<Record<string, string>>;
+  /** Jobs to put side by side, for this visit. */
+  readonly compared: readonly string[];
   readonly applications: Applications;
   readonly settings: Settings;
   readonly documents: readonly StoredDocument[];
@@ -155,6 +173,8 @@ const contextOf = (state: AppState, now: Date): FilterContext => ({
   saved: state.saved,
   applications: state.applications,
   dismissed: state.dismissed,
+  fresh: state.fresh,
+  seen: state.seen,
   now,
 });
 
@@ -183,6 +203,18 @@ export function filterResults(state: AppState, now = new Date()): { visible: Sco
     visible: sortResults(shown, state.filters.sort),
     counts: { total: state.results.length, shown: shown.length, hidden },
   };
+}
+
+/** For each active filter: how many more jobs there would be without it. */
+export function filterImpact(state: AppState, now = new Date()): Readonly<Record<string, number>> {
+  const count = (filters: Filters): number => {
+    const check = hiddenCheck(contextOf({ ...state, filters }, now));
+    return state.results.reduce((sum, result) => sum + (check(result) ? 0 : 1), 0);
+  };
+  const active = activeFilters(state.filters);
+  if (active.length === 0) return {};
+  const shown = count(state.filters);
+  return Object.fromEntries(active.map(({ id, clear }) => [id, count({ ...state.filters, ...clear }) - shown]));
 }
 
 /** shown + all hidden = total. */

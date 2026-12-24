@@ -4,15 +4,19 @@
  * Every filter is one rule in FILTER_RULES: when it is active, what it lets through, how its chip reads and how to
  * switch it off. The list, the chips and "Clear all" work from the same rules, so they cannot disagree.
  */
+import { RANGES, seenWithin, type Range } from '../insights/statistics';
 import type { Level } from '../knowledge/titles';
 import { countryByCode } from '../knowledge/places';
 import { ARRANGEMENT_LABEL, type ArrangementKind } from '../match/arrangement';
 import { countriesOf } from '../match/eligibility';
 import type { EmploymentType } from '../match/employment';
+import { STRONG_SCORE } from '../match/limits';
 import { placeIncludes } from '../match/place';
 import type { Job, ScoredJob, SourceId } from '../model/types';
 import { sourceInfo } from '../jobs/source-factory';
 import { STATUS_LABEL, wasSent, type Applications, type ApplicationStatus } from '../tracker/application';
+
+import { JOB_DATASETS, type JobDatasetId } from '../insights/datasets';
 
 export const SORTS = {
   score: 'Best match',
@@ -36,11 +40,24 @@ export const POSTED = {
 export type Posted = keyof typeof POSTED;
 
 export interface Filters {
+  /** A group of jobs opened from the dashboard. */
+  readonly dataset: JobDatasetId | '';
+  /** Only jobs first seen within this time. */
+  readonly found: Range;
   readonly minScore: number;
   readonly maxScore: number;
   readonly remoteOnly: boolean;
   /** Also show jobs the person cannot take (wrong country, on-site when remote only). */
   readonly showBlocked: boolean;
+  /** Also show jobs where something has to be asked first (visa, country, language). */
+  readonly showCheck: boolean;
+  /** Only jobs that can be started now, without moving. */
+  readonly eligibleNow: boolean;
+  /** Remote, and open to the person's country (or to everyone). */
+  readonly remoteFromHome: boolean;
+  readonly remoteWorldwide: boolean;
+  /** Only jobs the person would move to another country for. */
+  readonly moving: boolean;
   readonly savedOnly: boolean;
   /** In title, company or place. */
   readonly text: string;
@@ -79,10 +96,17 @@ export interface Filters {
 }
 
 export const DEFAULT_FILTERS: Filters = {
+  dataset: '',
+  found: 'all',
   minScore: 30,
   maxScore: 100,
   remoteOnly: false,
   showBlocked: false,
+  showCheck: true,
+  eligibleNow: false,
+  remoteFromHome: false,
+  remoteWorldwide: false,
+  moving: false,
   savedOnly: false,
   text: '',
   sort: 'score',
@@ -130,6 +154,8 @@ export function readFilters(value: unknown): Filters {
   const filters = Object.fromEntries(entries) as unknown as Filters;
   return {
     ...filters,
+    ...(filters.dataset in JOB_DATASETS ? {} : { dataset: DEFAULT_FILTERS.dataset }),
+    ...(filters.found in RANGES ? {} : { found: DEFAULT_FILTERS.found }),
     ...(filters.sort in SORTS ? {} : { sort: DEFAULT_FILTERS.sort }),
     ...(filters.posted in POSTED ? {} : { posted: DEFAULT_FILTERS.posted }),
   };
@@ -141,7 +167,40 @@ export interface FilterContext {
   readonly applications: Applications;
   readonly dismissed: readonly string[];
   readonly now: Date;
+  /** Jobs the last search found for the first time, and when each job was first seen. */
+  readonly fresh?: ReadonlySet<string>;
+  readonly seen?: Readonly<Record<string, string>>;
 }
+
+/** Exactly the jobs of a dashboard number: nothing else that was set before may hide any of them. */
+export const datasetFilters = (dataset: JobDatasetId, change: Partial<Filters> = {}): Filters => ({
+  ...DEFAULT_FILTERS,
+  minScore: 0,
+  showBlocked: true,
+  hideRejected: false,
+  hideDismissed: false,
+  dataset,
+  ...change,
+});
+
+/** Something is hidden or chosen that a fresh start would not hide or choose. The order of the list does not count. */
+export const isNarrowed = (filters: Filters): boolean =>
+  JSON.stringify({ ...filters, sort: '', savedOnly: false }) !==
+  JSON.stringify({ ...DEFAULT_FILTERS, sort: '', savedOnly: false });
+
+/** One press for what is wanted most. Each is a set of ordinary filters, so chips and fields show the same. */
+export const QUICK_FILTERS = {
+  eligible: { label: 'Eligible now', on: { eligibleNow: true }, off: { eligibleNow: false } },
+  recent: { label: 'Last 7 days', on: { posted: '7' }, off: { posted: '' } },
+  strong: {
+    label: 'Strong matches',
+    on: { minScore: STRONG_SCORE },
+    off: { minScore: DEFAULT_FILTERS.minScore },
+  },
+} as const satisfies Readonly<Record<string, { label: string; on: Partial<Filters>; off: Partial<Filters> }>>;
+
+export const isQuickOn = (filters: Filters, id: keyof typeof QUICK_FILTERS): boolean =>
+  Object.entries(QUICK_FILTERS[id].on).every(([name, value]) => filters[name as keyof Filters] === value);
 
 interface FilterRule {
   /** Text of the chip while the filter is active, otherwise undefined. */
@@ -180,6 +239,16 @@ function postedWithin({ job }: ScoredJob, f: Filters, now: Date): boolean {
 }
 
 export const FILTER_RULES: Readonly<Record<string, FilterRule>> = {
+  dataset: {
+    chip: (f) => (f.dataset ? JOB_DATASETS[f.dataset].label : undefined),
+    keep: (r, { filters, fresh }) => !filters.dataset || JOB_DATASETS[filters.dataset].keep(r, fresh ?? new Set()),
+    clear: { dataset: '' },
+  },
+  found: {
+    chip: (f) => (f.found === 'all' ? undefined : `Found: ${RANGES[f.found].toLowerCase()}`),
+    keep: (r, { filters, seen, now }) => seenWithin([r], seen ?? {}, filters.found, now).length > 0,
+    clear: { found: 'all' },
+  },
   maxScore: {
     chip: (f) => (f.maxScore < 100 ? `Score up to ${f.maxScore}` : undefined),
     keep: (r, { filters }) => r.score <= filters.maxScore,
@@ -189,6 +258,31 @@ export const FILTER_RULES: Readonly<Record<string, FilterRule>> = {
     chip: (f) => (f.remoteOnly ? 'Remote only' : undefined),
     keep: (r) => r.features.arrangement.kind === 'remote',
     clear: { remoteOnly: false },
+  },
+  eligibleNow: {
+    chip: (f) => (f.eligibleNow ? 'Eligible now' : undefined),
+    keep: (r) => r.eligibility.status === 'eligible',
+    clear: { eligibleNow: false },
+  },
+  showCheck: {
+    chip: (f) => (f.showCheck ? undefined : 'Without jobs to verify'),
+    keep: (r) => r.eligibility.status !== 'check',
+    clear: { showCheck: true },
+  },
+  remoteFromHome: {
+    chip: (f) => (f.remoteFromHome ? 'Remote from where I live' : undefined),
+    keep: ({ eligibility: { scope } }) => scope === 'home' || scope === 'worldwide',
+    clear: { remoteFromHome: false },
+  },
+  remoteWorldwide: {
+    chip: (f) => (f.remoteWorldwide ? 'Remote worldwide' : undefined),
+    keep: (r) => r.eligibility.scope === 'worldwide',
+    clear: { remoteWorldwide: false },
+  },
+  moving: {
+    chip: (f) => (f.moving ? 'Relocation opportunities' : undefined),
+    keep: (r) => r.eligibility.moves,
+    clear: { moving: false },
   },
   text: {
     chip: (f) => (f.text.trim() ? `"${f.text.trim()}"` : undefined),

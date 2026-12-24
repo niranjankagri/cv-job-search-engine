@@ -13,6 +13,7 @@ import type { Reason, RuleResult } from '../../model/types';
 import { ARRANGEMENT_LABEL } from '../arrangement';
 import { countriesOf } from '../eligibility';
 import { describePlace, placeIncludes } from '../place';
+import { targetsIn } from '../work-location';
 import type { RuleContext, ScoringRule } from './rule';
 
 export class LocationRule implements ScoringRule {
@@ -27,7 +28,8 @@ export class LocationRule implements ScoringRule {
     return { rule: this.name, points, max: this.max, reasons: [{ kind, text }], ...(blocked ? { blocked } : {}) };
   }
 
-  private remote({ job, features: { place }, index }: RuleContext): RuleResult {
+  private remote({ job, features, index }: RuleContext): RuleResult {
+    const { place } = features;
     const { countryCode, preference } = index.profile;
     const home = countryCode ? (countryByCode(countryCode)?.name ?? countryCode) : undefined;
     if (!preference.remote) return this.result(3, 'info', 'Remote job, you asked for on-site work');
@@ -44,9 +46,8 @@ export class LocationRule implements ScoringRule {
         return this.result(3, 'info', `Remote from ${home}, which you did not ask for`);
       return this.result(10, 'plus', `Remote, open to ${home} (${describePlace(place)})`);
     }
-    const target = preference.relocate && (preference.targetCountries ?? []).find((code) => placeIncludes(place, code));
-    if (target) {
-      return this.result(5, 'info', `Remote within ${describePlace(place)}: open to you once you live there`);
+    if (targetsIn(features, index.profile).length > 0) {
+      return this.result(5, 'info', `Remote within ${describePlace(place)}: you would have to live there first`);
     }
     return this.result(0, 'warning', `Remote only for ${describePlace(place)}, you live in ${home}`, true);
   }
@@ -84,7 +85,12 @@ export class LocationRule implements ScoringRule {
     const targets = preference.targetCountries ?? [];
     if (targets.length === 0) return this.result(4, 'info', `${label} in ${job.location}: you would relocate`);
     if (targets.some((code) => countries.has(code))) {
-      return this.result(9, 'plus', `${label} in ${job.location}, a country you want to move to`);
+      // Without a word about the visa they need, the place is a hope rather than a match.
+      const settled =
+        !preference.needsVisa ||
+        features.visa.status === 'available' ||
+        preference.authorizedCountries?.some((code) => countries.has(code));
+      return this.result(settled ? 9 : 6, 'plus', `${label} in ${job.location}, a country you want to move to`);
     }
     return this.result(0, 'warning', `${label} in ${job.location}, not one of your target countries`, true);
   }

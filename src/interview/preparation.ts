@@ -9,7 +9,8 @@ import { isSoftSkill, skillField } from '../knowledge';
 import type { Field } from '../knowledge/skills';
 import { mentionsLeadership } from '../match/job-features';
 import type { Profile } from '../model/types';
-import { readRequirement, skillWordings, type JobTarget } from '../resume/requirement';
+import { checkUnits, unitLabel, unmet } from '../match/coverage';
+import { labelIn, readRequirement, skillWordings, type JobTarget } from '../resume/requirement';
 
 export interface Question {
   readonly text: string;
@@ -103,7 +104,8 @@ export function prepareInterview(
     ? profile.skills.filter((s) => s.core && !isSoftSkill(s.name)).map((s) => ({ name: s.name, label: s.name }))
     : requirement.skills;
   const have = asked.filter((skill) => own.has(skill.name.toLowerCase()));
-  const missing = general ? [] : asked.filter((skill) => !own.has(skill.name.toLowerCase()));
+  const results = checkUnits(requirement.units, (name) => own.has(name.toLowerCase()));
+  const missing = general ? [] : unmet(results).map(({ unit }) => ({ label: unitLabel(unit, labelIn(requirement)) }));
   const employment = cvText ? readDetails(cvText, today).employment : [];
   const bullets = employment.flatMap((job) => job.bullets);
   const lineAbout = (skill: string) => bullets.find((line) => skillWordings(line, [skill]).has(skill));

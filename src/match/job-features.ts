@@ -10,11 +10,13 @@ import { roleFamily, type RoleFamily } from '../knowledge/role-families';
 import { levelOfTitle, type Level } from '../knowledge/titles';
 import type { Job } from '../model/types';
 import { arrangementOf, type Arrangement } from './arrangement';
+import { readDuties } from './duties';
 import { employmentTypes, type EmploymentType } from './employment';
+import { levelOfText, readExperience, type ExperienceDemand } from './experience';
 import { parsePlace, placeOfTitle, type Place } from './place';
-import { skillRequirements, type SkillRequirement } from './requirements';
+import { readRequirements, type RequirementUnit, type SkillRequirement } from './requirements';
 import { parseSalary, type Salary } from './salary';
-import { readStatements, type Statement, type WorkRight } from './statements';
+import { readHiringLimit, readStatements, type HiringLimit, type Statement, type WorkRight } from './statements';
 import { timeZoneDemand, type TimeZoneDemand } from './time-zones';
 
 export interface LanguageDemand {
@@ -31,6 +33,8 @@ export interface JobFeatures {
   readonly softSkills: readonly string[];
   /** The hard skills again, with how much each is needed and the sentence that says so; also the unnecessary ones. */
   readonly requirements: readonly SkillRequirement[];
+  /** What the posting asks for as it means it: "Java or Ruby" is one requirement. */
+  readonly units: readonly RequirementUnit[];
   readonly arrangement: Arrangement;
   readonly visa: Statement;
   readonly relocation: Statement;
@@ -41,14 +45,22 @@ export interface JobFeatures {
   /** The kind of profession, when the posting makes it clear. */
   readonly family?: RoleFamily;
   readonly asksLeadership: boolean;
+  /** What the person will do, from a part of its own in the posting. */
+  readonly duties: readonly string[];
   readonly timeZone?: TimeZoneDemand;
+  /** From the title, or else from what the text says about the job. */
   readonly level?: Level;
+  /** Years at least and at most, and whether the job is meant for beginners. */
+  readonly experience?: ExperienceDemand;
   /** "5+ years of experience" -> 5. */
   readonly requiredYears?: number;
   readonly languages: readonly LanguageDemand[];
   /** Language the posting is written in, when it is clearly not English ("German"). */
   readonly writtenIn?: string;
+  /** Where the job is; for a remote job, who may do it. */
   readonly place: Place;
+  /** What the text says about where people must live (remote jobs). */
+  readonly hiringLimit?: HiringLimit;
   /** Title, tags and description in one string, for skills the dictionary does not know. */
   readonly text: string;
 }
@@ -115,15 +127,15 @@ const LEADERSHIP =
 
 export const mentionsLeadership = (text: string): boolean => LEADERSHIP.test(text);
 
-const YEARS =
-  /(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|jahre?n?)\b[^.\n]{0,60}?\b(experience|erfahrung|berufserfahrung|in a similar role|of professional)/i;
-const YEARS_BEFORE = /(?:experience|erfahrung)[^.\n]{0,30}?\b(\d{1,2})\s*\+?\s*(?:years?|yrs?|jahre)/i;
+/** The years a text asks for at least; undefined for none, and for "0-1 years". */
+export const requiredYears = (text: string): number | undefined => readExperience('', text)?.min || undefined;
 
-export function requiredYears(text: string): number | undefined {
-  const match = YEARS.exec(text) ?? YEARS_BEFORE.exec(text);
-  const years = match?.[1] ? Number(match[1]) : undefined;
-  return years !== undefined && years >= 1 && years <= 20 ? years : undefined;
-}
+/** Requirements without soft skills: almost every posting names those, and nobody is told apart by them. */
+export const hardUnits = (units: readonly RequirementUnit[]): RequirementUnit[] =>
+  units
+    .map((unit) => ({ ...unit, skills: unit.skills.filter((name) => !isSoftSkill(name)) }))
+    .filter((unit) => unit.skills.length > 0)
+    .map((unit) => ({ ...unit, needed: Math.min(unit.needed, unit.skills.length) }));
 
 const cache = new Map<string, { readonly job: Job; readonly features: JobFeatures }>();
 
@@ -132,35 +144,44 @@ export function jobFeatures(job: Job): JobFeatures {
   // A refreshed posting keeps its id but may have another text.
   if (cached && (cached.job === job || JSON.stringify(cached.job) === JSON.stringify(job))) return cached.features;
   const text = [job.title, job.tags.join(', '), job.description].join('\n');
-  const requirements = skillRequirements(job.title, job.tags, job.description);
+  const { skills: requirements, units } = readRequirements(job.title, job.tags, job.description);
   const skills = requirements.filter((r) => r.necessity !== 'unnecessary').map((r) => r.name);
   const arrangement = arrangementOf(job);
   const salary = parseSalary(job.salary);
   const family = roleFamily(job.title, job.description);
   const timeZone = timeZoneDemand(job.description);
   const stated = parsePlace(job.location);
-  // "Remote" or "Anywhere" says less than a title that names the place.
-  const place =
-    (arrangement.kind === 'remote' && (stated.unknown || stated.anywhere) && placeOfTitle(job.title)) || stated;
-  const years = requiredYears(job.description);
-  const level = levelOfTitle(job.title);
+  const hiringLimit = arrangement.kind === 'remote' ? readHiringLimit(job.description) : undefined;
+  // "Remote" or "Anywhere" says less than a title or a sentence that names the place.
+  const vague = stated.unknown || (arrangement.kind === 'remote' && stated.anywhere);
+  const place = (vague && (placeOfTitle(job.title) ?? hiringLimit?.place)) || stated;
+  const experience = readExperience(job.title, job.description);
+  const years = experience?.min;
+  const level =
+    levelOfTitle(job.title) ??
+    levelOfText(job.description) ??
+    (experience?.audience && (experience.audience === 'intern' ? 'intern' : 'junior'));
   const writtenIn = writtenLanguage(job.description);
   const features: JobFeatures = {
     hardSkills: skills.filter((name) => !isSoftSkill(name)),
     softSkills: skills.filter(isSoftSkill),
     requirements: requirements.filter((r) => !isSoftSkill(r.name)),
+    units: hardUnits(units),
     arrangement,
     ...readStatements(job.description),
     employment: employmentTypes(job.jobType, job.title, job.description),
     industries: industriesOf(job.description),
+    duties: readDuties(job.description),
     asksLeadership: mentionsLeadership(job.description),
     ...(salary ? { salary } : {}),
     ...(family ? { family } : {}),
     ...(timeZone ? { timeZone } : {}),
     languages: languageDemands(job.description),
     place,
+    ...(hiringLimit ? { hiringLimit } : {}),
     text,
     ...(level ? { level } : {}),
+    ...(experience ? { experience } : {}),
     ...(years ? { requiredYears: years } : {}),
     ...(writtenIn ? { writtenIn } : {}),
   };

@@ -58,7 +58,7 @@ test.describe('with the server', () => {
     await expect(page.getByRole('contentinfo')).toContainText('Working Nomads');
     const ad = page.getByTestId('job').filter({ hasText: 'Isar Pumpen' });
     await page.getByPlaceholder('Title, company, place').fill('Isar Pumpen');
-    await page.getByLabel('Also jobs not open to me').check();
+    await page.getByLabel('Also ineligible jobs').check();
     const label = ad.getByRole('link', { name: 'Jobs by Adzuna' });
     await expect(label).toHaveAttribute('href', 'https://www.adzuna.com');
     const box = await label.boundingBox();
@@ -82,7 +82,7 @@ test.describe('with the server', () => {
     await page.locator('[data-sample="software-tester"]').click();
     await profile.findJobs();
     await results.searchFinished();
-    await results.job(0).letterButton.click();
+    await results.job(0).writeLetter();
     await expect(documents.letter.getByRole('button', { name: 'Improve the wording' })).toHaveCount(0);
 
     await settings.open();

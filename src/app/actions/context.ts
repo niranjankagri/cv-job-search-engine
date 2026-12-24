@@ -11,7 +11,7 @@ export interface ActionContext {
   busy(message: string): void;
   fail(message: string): void;
   /** A message that something is done. */
-  say(message: string): void;
+  say(message: string, undo?: () => void): void;
   goTo(step: Step): void;
 }
 

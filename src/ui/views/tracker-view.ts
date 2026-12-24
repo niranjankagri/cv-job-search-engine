@@ -1,10 +1,14 @@
 /** Application Tracker: every application as a table or a board, with reminders, own entries and export. */
+import { APPLICATION_DATASETS, type ApplicationDatasetId } from '../../insights/datasets';
 import type { AppState } from '../../app/store';
+import { isExpired } from '../../jobs/valid-job';
+import { RANGES, startedWithin, type Range } from '../../insights/statistics';
 import {
   APPLICATION_STATUSES,
   isClosed,
   reminders,
   STATUS_LABEL,
+  wasSent,
   type Application,
   type ApplicationStatus,
 } from '../../tracker/application';
@@ -32,14 +36,24 @@ const MAIN_COLUMNS: readonly ApplicationStatus[] = [
 export const trackerView: ViewFactory = ({ controller, now }) => {
   let mode: 'table' | 'board' = 'table';
   let text = '';
-  let status: ApplicationStatus | 'open' | '' = '';
+  const opened = controller.store.get().applicationSet;
+  let status: ApplicationStatus | ApplicationDatasetId | 'open' | '' = opened?.id ?? '';
+  /** Set when the page was opened from a dashboard number for a period. */
+  let range: Range = opened?.range ?? 'all';
   const body = h('div', { 'data-testid': 'applications' });
   const coming = h('div', {});
+  const shown = h('div', {});
   const modes = h('div', { class: 'segmented', role: 'group', 'aria-label': 'View' });
 
   const matching = (state: AppState): Application[] =>
-    Object.values(state.applications)
-      .filter((a) => (status === '' ? true : status === 'open' ? !isClosed(a.status) : a.status === status))
+    Object.values(startedWithin(state.applications, range, now()))
+      .filter((a) => {
+        if (status === '') return true;
+        if (status === 'open') return !isClosed(a.status);
+        // "Rejected" is a dashboard number and a status, and both mean the same.
+        const dataset = status in APPLICATION_DATASETS && APPLICATION_DATASETS[status as ApplicationDatasetId];
+        return dataset ? dataset.keep(a) : a.status === status;
+      })
       .filter((a) =>
         [a.job.title, a.job.company, a.job.location, a.notes, a.recruiter]
           .join(' ')
@@ -82,7 +96,9 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
               ? `Interview ${dateText(interview)}`
               : a.followUpOn && !isClosed(a.status)
                 ? `Follow up ${dateText(a.followUpOn)}`
-                : '';
+                : !wasSent(a) && !isClosed(a.status) && isExpired(a.job, now())
+                  ? 'Closed for applications'
+                  : '';
             return h(
               'tr',
               { 'data-testid': 'application' },
@@ -139,6 +155,18 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
   const show = (state: AppState) => {
     const total = Object.keys(state.applications).length;
     const list = matching(state);
+    const narrowed = status !== '' || range !== 'all' || text.trim() !== '';
+    mount(
+      shown,
+      total > 0
+        ? h(
+            'p',
+            { class: 'count', role: 'status', 'data-testid': 'application-count' },
+            `${list.length} of ${total} application${total === 1 ? '' : 's'}${range === 'all' ? '' : `, ${RANGES[range].toLowerCase()}`}. `,
+            narrowed ? button('Show all', showAll, { css: 'link' }) : null,
+          )
+        : null,
+    );
     mount(coming, reminderList(reminders(state.applications, now()), controller));
     mount(
       modes,
@@ -168,6 +196,16 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
             ? table(list)
             : board(list),
     );
+  };
+
+  const showAll = () => {
+    status = '';
+    range = 'all';
+    text = '';
+    statusField.value = '';
+    search.value = '';
+    show(controller.store.get());
+    search.focus();
   };
 
   const addEntry = () => {
@@ -212,6 +250,29 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
     });
   };
 
+  const search = h('input', {
+    type: 'search',
+    id: 'tracker-search',
+    'aria-label': 'Find an application',
+    placeholder: 'Title, company, notes',
+    oninput: (e: Event) => {
+      text = (e.target as HTMLInputElement).value;
+      show(controller.store.get());
+    },
+  });
+  const groups = (Object.entries(APPLICATION_DATASETS) as [ApplicationDatasetId, { label: string }][])
+    .filter(([id]) => id !== 'rejected')
+    .map(([id, { label }]) => [id, label] as const);
+  const statusField = select(
+    'tracker-status',
+    [['', 'All'], ['open', 'Still open'], ...groups, ...APPLICATION_STATUSES.map((s) => [s, STATUS_LABEL[s]] as const)],
+    status,
+    (value) => {
+      status = value as typeof status;
+      show(controller.store.get());
+    },
+    'Status',
+  );
   const stamp = () => now().toISOString().slice(0, 10);
   const element = h(
     'section',
@@ -222,26 +283,8 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
     h(
       'div',
       { class: 'toolbar' },
-      h('input', {
-        type: 'search',
-        id: 'tracker-search',
-        'aria-label': 'Find an application',
-        placeholder: 'Title, company, notes',
-        oninput: (e: Event) => {
-          text = (e.target as HTMLInputElement).value;
-          show(controller.store.get());
-        },
-      }),
-      select(
-        'tracker-status',
-        [['', 'All'], ['open', 'Still open'], ...APPLICATION_STATUSES.map((s) => [s, STATUS_LABEL[s]] as const)],
-        status,
-        (value) => {
-          status = value as typeof status;
-          show(controller.store.get());
-        },
-        'Status',
-      ),
+      search,
+      statusField,
       modes,
       button('Add an application', addEntry, { 'data-testid': 'add-application' }),
       button('Export CSV', () =>
@@ -259,6 +302,7 @@ export const trackerView: ViewFactory = ({ controller, now }) => {
         ),
       ),
     ),
+    shown,
     body,
   );
   show(controller.store.get());

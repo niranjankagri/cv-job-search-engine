@@ -28,7 +28,17 @@ const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{
 
 /** "Senior QA Engineer (m/w/d) - Remote" and "Senior QA Engineer" are the same title. */
 const titleKey = (title: string): string =>
-  letters(title.replace(/\([^)]*\)/g, ' ').replace(/\b(?:remote|hybrid|on-?site|m\/w\/d|all genders)\b/gi, ' '));
+  title
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\b(?:remote|hybrid|on-?site|m\/w\/d|all genders)\b/gi, ' ')
+    .toLowerCase()
+    .replace(/\bsr\b/g, 'senior')
+    .replace(/\bjr\b/g, 'junior')
+    // "QA Engineer, Senior" is "Senior QA Engineer": the order of the words does not matter.
+    .split(/[^\p{L}\p{N}+#]+/u)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
 
 /** "Isar Mobility GmbH" and "Isar Mobility" are the same company. */
 const companyKey = (company: string): string =>
@@ -62,8 +72,14 @@ const sameVacancy = (a: Job, b: Job): boolean =>
     ? a.title === b.title && a.location === b.location && sameText(a.description, b.description)
     : arrangementOf(a).kind === arrangementOf(b).kind && samePlace(a, b);
 
+/** Some boards give only the facts or the first lines: then the copy with the text is worth more than the newer one. */
+const saysLittle = (one: Job, than: Job): boolean =>
+  one.description.length < 300 && than.description.length > 3 * one.description.length;
+
 function merge(a: Job, b: Job): Job {
-  const [kept, other] = (b.postedAt ?? '') > (a.postedAt ?? '') ? [b, a] : [a, b];
+  const [newer, older] = (b.postedAt ?? '') > (a.postedAt ?? '') ? [b, a] : [a, b];
+  const [best, other] = saysLittle(newer, older) ? [older, newer] : [newer, older];
+  const kept = newer.postedAt ? { ...best, postedAt: newer.postedAt } : best;
   const links = [
     ...(kept.alternates ?? []),
     ...(other.alternates ?? []),

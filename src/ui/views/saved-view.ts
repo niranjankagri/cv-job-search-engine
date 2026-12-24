@@ -1,6 +1,7 @@
 /** Saved Jobs: kept in the browser with their whole text, so they stay readable after the posting is gone. */
 import type { AppState } from '../../app/store';
 import type { Job } from '../../model/types';
+import { compareBar } from '../components/compare-dialog';
 import { emptyState } from '../components/empty';
 import { button, textField } from '../components/forms';
 import { statusSelect } from '../components/job-card';
@@ -14,6 +15,7 @@ export const savedView: ViewFactory = (context) => {
   const list = new JobList(context);
   const count = h('p', { class: 'count', role: 'status', 'data-testid': 'saved-total' });
   const notes = h('div', {});
+  const compare = compareBar(controller);
   let filter = '';
 
   const fits = (job: Job) =>
@@ -85,12 +87,15 @@ export const savedView: ViewFactory = (context) => {
     count,
     notes,
     list.element,
+    compare.element,
   );
   show(controller.store.get());
   return {
     element,
     update: (state, before) => {
-      if (changed(state, before, 'saved', 'results', 'applications', 'settings', 'dismissed')) show(state);
+      if (changed(state, before, 'saved', 'results', 'applications', 'settings', 'dismissed', 'compared', 'feedback'))
+        show(state);
+      if (changed(state, before, 'compared', 'results')) compare.update(state);
       return true;
     },
   };

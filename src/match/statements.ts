@@ -40,6 +40,48 @@ const AUTHORISED =
 const CITIZENSHIP =
   /\b(?:citizens?|citizenship|nationals?|green card|permanent residents?|security clearance)\b[^.\n]{0,50}\b(?:only|required|must|needed)\b|\b(?:only|must be|requires?|required)\b[^.\n]{0,40}\b(?:citizens?|citizenship|nationals?|green card|permanent residents?|security clearance)\b/i;
 
+export interface HiringLimit {
+  /** Where people must live; "anywhere" when the text opens a job to everyone. */
+  readonly place: Place;
+  readonly evidence: string;
+}
+
+const LIVE = String.raw`(?:based|located|resident|residing|reside|live|living|domiciled)`;
+/** Each names the place in its first group. */
+const HIRES_IN: readonly RegExp[] = [
+  new RegExp(
+    String.raw`\b(?:must|needs? to|have to|has to|required to|should)\s+(?:currently |already |physically |permanently )?(?:be )?(?:currently |already |physically |permanently )?${LIVE}\s+(?:in|within|inside)\s+([^.;\n]{2,80})`,
+    'i',
+  ),
+  /\b(?:only|exclusively)\s+(?:hir\w+|accept\w*|consider\w*|employ\w*|open|available)\b[^.;\n]{0,50}?\b(?:in|from|within|to)\s+([^.;\n]{2,80})/i,
+  /\b(?:hir\w+|accept\w*|consider\w*|open|available|restricted|limited)\s+(?:only |exclusively )?to\s+((?:[^.;\n]{0,40}\b(?:candidates|applicants|residents|people)\b)?[^.;\n]{2,60})/i,
+  new RegExp(
+    String.raw`\b(?:candidates|applicants|people)\s+(?:${LIVE}\s+)?(?:in|from|within)\s+([^.;\n]{2,60}?)\s+only\b`,
+    'i',
+  ),
+  /\b(?:cannot|can't|unable to|do not|don't)\s+(?:hire|employ)\s+(?:\w+ ){0,3}outside(?: of)?\s+([^.;\n]{2,60})/i,
+  /\bremote(?:ly)?\s+(?:from\s+)?(?:within|across|anywhere in|in|from)\s+([^.;\n]{2,60})/i,
+];
+const HIRES_EVERYWHERE =
+  /\b(?:anywhere in the world|work from anywhere(?! in)|remote[- ]?,?\s?worldwide|worldwide remote|(?:candidates|applicants|people) worldwide|from any country|no location restrictions?|location[- ]independent)\b/i;
+const NO_LIMIT = /\b(?:not|no need|needn't|don't|doesn't)\b[^.;\n]{0,20}\b(?:need|have|required|must|matter)\b/i;
+
+/** Who a posting accepts by where they live, in its own words. Hours and time zones are another matter. */
+export function readHiringLimit(description: string): HiringLimit | undefined {
+  const sentences = sentencesOf(description);
+  for (const sentence of sentences) {
+    if (NO_LIMIT.test(sentence)) continue;
+    for (const regex of HIRES_IN) {
+      const where = regex.exec(sentence)?.[1];
+      if (!where || /\b(?:time ?zones?|hours|overlap)\b/i.test(where)) continue;
+      const place = parsePlace(where);
+      if (!place.unknown && !place.anywhere) return { place, evidence: quote(sentence) };
+    }
+  }
+  const open = sentences.find((sentence) => HIRES_EVERYWHERE.test(sentence));
+  return open ? { place: parsePlace('Worldwide'), evidence: quote(open) } : undefined;
+}
+
 export interface PostingStatements {
   readonly visa: Statement;
   readonly relocation: Statement;

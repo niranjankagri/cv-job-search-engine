@@ -8,6 +8,7 @@ import { askAssistant, type AssistantResult, type AssistantTask, type TextAssist
 import { parseProfile } from '../cv/profile-parser';
 import { extractText } from '../cv/text-extractor';
 import { keyValueCache, type ResponseCache } from '../jobs/cache';
+import type { Range } from '../insights/statistics';
 import type { HttpClient } from '../jobs/http';
 import type { ServerInfo } from '../jobs/relay';
 import { Scorer } from '../match/scorer';
@@ -18,10 +19,12 @@ import { MemoryTable, type Table } from '../storage/indexed-db';
 import type { ActionContext } from './actions/context';
 import { DataActions } from './actions/data-actions';
 import { LetterActions } from './actions/letter-actions';
+import { RecommendationActions } from './actions/recommendation-actions';
 import { RESUME_DRAFT, ResumeActions, targetOf } from './actions/resume-actions';
 import { SearchActions } from './actions/search-actions';
 import { TrackerActions } from './actions/tracker-actions';
 import { CURRENT_CV, DocumentStore, type StoredDocument } from './documents';
+import type { ApplicationDatasetId } from '../insights/datasets';
 import type { Filters } from './filters';
 import type { AppStorage } from './storage';
 import { Store, type AppState, type Step } from './store';
@@ -49,10 +52,12 @@ export interface ControllerDeps {
 export function initialState(storage: AppStorage): AppState {
   const profile = storage.load('profile');
   const searchedAt = storage.load('searchedAt');
+  const previousFilters = storage.load('previousFilters');
   return {
     step: profile ? 'profile' : 'cv',
     ...(profile ? { profile } : {}),
     ...(searchedAt ? { searchedAt } : {}),
+    ...(previousFilters ? { previousFilters } : {}),
     profiles: storage.load('profiles'),
     sources: storage.load('sources'),
     companies: storage.load('companies'),
@@ -66,6 +71,11 @@ export function initialState(storage: AppStorage): AppState {
     presets: storage.load('presets'),
     saved: storage.load('saved'),
     dismissed: storage.load('dismissed'),
+    feedback: storage.load('feedback'),
+    mutedSignals: storage.load('mutedSignals'),
+    reports: storage.load('reports'),
+    health: storage.load('health'),
+    compared: [],
     applications: storage.load('applications'),
     settings: storage.load('settings'),
     documents: [],
@@ -88,6 +98,7 @@ export class Controller {
   readonly resumes: ResumeActions;
   readonly letters: LetterActions;
   readonly data: DataActions;
+  readonly recommendations: RecommendationActions;
   private readonly documents: DocumentStore;
   private readonly now: () => Date;
 
@@ -109,16 +120,30 @@ export class Controller {
       now: this.now,
       busy: (message) => this.busy(message),
       fail: (message) => this.fail(message),
-      say: (message) => this.store.update({ status: { kind: 'idle', message } }),
+      say: (message, undo) => this.store.update({ status: { kind: 'idle', message, ...(undo ? { undo } : {}) } }),
       goTo: (step) => this.goTo(step),
     };
-    const scorer = deps.scorer ?? new Scorer(undefined, this.now, () => this.store.get().settings.weights);
+    const settings = () => this.store.get().settings;
+    const scorer =
+      deps.scorer ??
+      new Scorer(
+        undefined,
+        this.now,
+        () => settings().weights,
+        () => settings().limits,
+      );
     const cache = deps.cache ?? keyValueCache(storage.keyValueStore);
     this.search = new SearchActions(context, deps.http, cache, scorer, deps.wait);
     this.tracker = new TrackerActions(context);
     this.resumes = new ResumeActions(context, (profile) => this.updateProfile(profile));
     this.letters = new LetterActions(context);
     this.data = new DataActions(context, () => this.search.rescore());
+    this.recommendations = new RecommendationActions(
+      context,
+      () => this.search.rescore(),
+      (id, on) => this.search.setDismissed(id, on),
+      (job) => this.tracker.setStatus(job, 'applied'),
+    );
     // Saved jobs are on the page at once, without a new search.
     if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
   }
@@ -168,6 +193,7 @@ export class Controller {
       results: [],
       jobs: [],
       outcomes: [],
+      compared: [],
     });
     this.data.keepCv(CURRENT_CV, 'Current CV', text);
     if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
@@ -269,7 +295,23 @@ export class Controller {
   // ---- Pages and messages ----
 
   goTo(step: Step): void {
-    this.store.update({ step, status: { kind: 'idle', message: '' } });
+    this.store.update({ step, applicationSet: undefined, status: { kind: 'idle', message: '' } });
+  }
+
+  /** Opens the applications behind a dashboard number. */
+  openApplications(id: ApplicationDatasetId, range: Range): void {
+    this.store.update({
+      step: 'tracker',
+      applicationSet: { id, range },
+      status: { kind: 'idle', message: '' },
+    });
+  }
+
+  /** Remembers that a report was opened, so the dashboard can say when the next one is due. */
+  noteReport(period: string): void {
+    const reports = { ...this.store.get().reports, [period]: this.now().toISOString() };
+    this.deps.storage.save('reports', reports);
+    this.store.update({ reports });
   }
 
   forgetEverything(): void {

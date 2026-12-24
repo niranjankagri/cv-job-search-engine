@@ -70,8 +70,9 @@ const LEVEL_WORDS: ReadonlyArray<[RegExp, Level]> = [
   [/\b(junior|jr\.?|entry[- ]level|graduate|associate)\b/i, 'junior'],
   [/\b(mid[- ]level|intermediate|medior|ii)\b/i, 'mid'],
   [/\b(senior|sr\.?|experienced|iii)\b/i, 'senior'],
-  // "Manager" is left out on purpose: an Account Manager or Product Manager is a role, not a level.
-  [/\b(lead|principal|staff engineer|team lead|tech lead)\b/i, 'lead'],
+  // "Manager" alone is left out on purpose: an Account Manager or Product Manager is a role, not a level. A manager of
+  // engineers or testers leads them, and so does an architect of systems (not one of buildings).
+  [/\b(lead|principal|staff engineer|team lead|tech lead|(?:engineering|software|development|qa|test|testing|quality assurance|it) manager|(?:software|solutions?|systems?|cloud|data|enterprise|security|technical|test|automation|qa) architect)\b/i, 'lead'],
   [/\b(director|vp|vice president|chief|cto|ceo|cfo|coo|cio|head)\b/i, 'executive'],
 ];
 

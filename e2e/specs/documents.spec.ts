@@ -114,7 +114,7 @@ test.describe('cover letter and interview', () => {
     await profile.findJobs();
     await results.searchFinished();
     const requests = boards.requests.length;
-    await results.job(0).letterButton.click();
+    await results.job(0).writeLetter();
     await expect(documents.letterText).toHaveValue(/Senior QA Automation Engineer/);
     await expect(documents.letterText).not.toHaveValue(/Kubernetes/);
     await expect(documents.hints).toContainText('Kubernetes');

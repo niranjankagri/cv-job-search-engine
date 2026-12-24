@@ -1,5 +1,5 @@
 /** The server, over real HTTP on a free port; the job services and the language model behind it are fakes. */
-import { createServer, type Server } from 'node:http';
+import { createServer, type RequestListener, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type ServerParts } from '../../server/app';
@@ -23,6 +23,23 @@ const file = { type: 'text/html', plain: Buffer.from('page'), gzip: Buffer.from(
 let server: Server | undefined;
 afterEach(() => new Promise((done) => (server ? server.close(done) : done(undefined))));
 
+/**
+ * Not port 0: some systems then choose a low port that fetch refuses as unsafe (6000 and others: "bad port").
+ * There are none of those above 20000.
+ */
+async function listening(app: RequestListener): Promise<Server> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const candidate = createServer(app);
+    const port = 20_000 + Math.floor(Math.random() * 10_000);
+    const ok = await new Promise<boolean>((done) => {
+      candidate.once('error', () => done(false));
+      candidate.listen(port, '127.0.0.1', () => done(true));
+    });
+    if (ok) return candidate;
+  }
+  throw new Error('No free port found');
+}
+
 async function start(env: Record<string, string> = KEYS, parts: Partial<ServerParts> = {}): Promise<string> {
   const app = createApp({
     config: readConfig(env),
@@ -31,8 +48,7 @@ async function start(env: Record<string, string> = KEYS, parts: Partial<ServerPa
     complete: async (task, input) => `${task}: ${input}`,
     ...parts,
   });
-  server = createServer(app);
-  await new Promise<void>((done) => server?.listen(0, '127.0.0.1', done));
+  server = await listening(app);
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }
 

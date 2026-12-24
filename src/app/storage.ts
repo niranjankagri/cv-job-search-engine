@@ -6,9 +6,11 @@
  * page. Layouts of earlier versions are brought up to date first (storage/migrations.ts).
  */
 import { clearCache, MemoryStore, type KeyValueStore } from '../jobs/cache';
+import { isHealth, type HealthByName } from '../jobs/source-health';
 import { SOURCE_IDS } from '../jobs/source-factory';
 import { COMPANY_PLATFORMS } from '../jobs/sources/company-boards';
 import type { BoardId, CompanyBoard, Job, Profile } from '../model/types';
+import { isFeedback, type Feedback } from '../recommend/feedback';
 import { keyOf, migrate } from '../storage/migrations';
 import { APPLICATION_STATUSES, type Application, type Applications } from '../tracker/application';
 import { DEFAULT_FILTERS, readFilters, type Filters } from './filters';
@@ -127,6 +129,10 @@ const SLOTS = {
   companies: { read: listOf(isCompany), empty: [] as CompanyBoard[] },
   settings: { read: readSettings as Reader<Settings>, empty: DEFAULT_SETTINGS },
   filters: { read: readFilters as Reader<Filters>, empty: DEFAULT_FILTERS },
+  previousFilters: {
+    read: ((v) => (isObject(v) ? readFilters(v) : undefined)) as Reader<Filters>,
+    empty: undefined as Filters | undefined,
+  },
   presets: {
     read: ((v) =>
       Array.isArray(v)
@@ -139,6 +145,9 @@ const SLOTS = {
     empty: [] as SearchPreset[],
   },
   dismissed: { read: listOf((v): v is string => typeof v === 'string'), empty: [] as string[] },
+  feedback: { read: recordOf(isFeedback), empty: {} as Readonly<Record<string, Feedback>> },
+  /** Learned preferences that the user switched off. */
+  mutedSignals: { read: listOf((v): v is string => typeof v === 'string'), empty: [] as string[] },
   seen: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as SeenJobs },
   /** For the server's language model. Never part of a backup. */
   accessCode: {
@@ -146,6 +155,10 @@ const SLOTS = {
     empty: '' as string,
   },
   interview: { read: recordOf(isNotes), empty: {} as Readonly<Record<string, InterviewNotes>> },
+  /** How each board answered lately. */
+  health: { read: recordOf(isHealth), empty: {} as HealthByName },
+  /** When each kind of report was last opened, to say when a new one is due. */
+  reports: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as Readonly<Record<string, string>> },
   /** When the last search ran; undefined before the first one. */
   searchedAt: {
     read: ((v) => (typeof v === 'string' ? v : undefined)) as Reader<string>,

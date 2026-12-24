@@ -135,7 +135,9 @@ export async function blocksToPdf(
     const height = style.size * 1.32;
     // Headings and job titles stay with what follows them.
     const keep = block.kind === 'heading' || block.kind === 'entry' || block.kind === 'detail' ? 3 : 0;
-    const needed = style.before + height * (Math.min(lines.length, 2) + keep);
+    // A bullet of up to three lines is not torn apart; a longer one keeps at least two lines on each page.
+    const together = lines.length <= 3 ? lines.length : 2;
+    const needed = style.before + height * (together + keep);
     if (i > 0 && y - needed < PAGE.margin) newPage();
     else if (i > 0) y -= style.before;
     lines.forEach((line, n) => {

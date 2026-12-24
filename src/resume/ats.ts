@@ -9,7 +9,11 @@ import { findIntervals, hasDateRange } from '../cv/experience-dates';
 import { isAchievement } from '../cv/cv-details';
 import { headingKind } from '../cv/sections';
 import { titleSimilarity } from '../match/rules/title-rule';
-import { matchReport, type JobTarget, type Requirement } from './requirement';
+import { unitLabel, type UnitResult } from '../match/coverage';
+import type { Necessity } from '../match/requirements';
+import { labelIn, matchReport, type JobTarget, type Requirement } from './requirement';
+import { repeatedLines } from './similar-lines';
+import { skillOverview, type SkillOverview } from './skill-overview';
 import { filledSections, resumeToText, type Resume } from './resume';
 
 export interface AtsCategory {
@@ -26,6 +30,7 @@ export interface AtsReport {
   /** 0-100. */
   readonly score: number;
   readonly categories: readonly AtsCategory[];
+  readonly skills: SkillOverview;
   readonly missingMandatory: readonly string[];
   readonly missingKeywords: readonly string[];
   readonly provenSkills: readonly string[];
@@ -45,9 +50,13 @@ const workLines = (resume: Resume) =>
     .filter((s) => s.kind === 'experience' || s.kind === 'projects')
     .flatMap((s) => s.lines);
 
-function keywords(asked: readonly string[], have: ReadonlySet<string>, kind: string): Findings | undefined {
+function keywords(
+  asked: readonly UnitResult[],
+  label: (result: UnitResult) => string,
+  kind: string,
+): Findings | undefined {
   if (asked.length === 0) return undefined;
-  const missing = asked.filter((skill) => !have.has(skill));
+  const missing = asked.filter((r) => !r.met).map(label);
   return {
     score: share(asked.length - missing.length, asked.length),
     good:
@@ -123,26 +132,32 @@ function dates(resume: Resume, now: Date): Findings | undefined {
   };
 }
 
+/** Says what the job was, not what the person did. */
+const WEAK_START =
+  /^(?:responsible for|duties include|tasked with|worked on|involved in|helped (?:with|to)|assisted)\b/i;
+const shortLine = (text: string): string => `"${text.length > 45 ? `${text.slice(0, 42).trimEnd()}...` : text}"`;
+
 function achievements(resume: Resume): Findings | undefined {
   const bullets = workLines(resume).filter((line) => line.kind === 'bullet');
   if (bullets.length === 0) return undefined;
   const results = bullets.filter((line) => isAchievement(line.text)).length;
   const wanted = Math.max(1, Math.round(bullets.length / 3));
+  const weak = bullets.map((line) => line.text).filter((text) => WEAK_START.test(text));
   return {
     score: Math.min(1, results / wanted),
     good: results ? [`${plural(results, 'bullet')} state${results === 1 ? 's' : ''} a result in numbers`] : [],
-    improve: results < wanted ? ['Say what your work achieved, with a number you can stand behind'] : [],
+    improve: [
+      ...(results < wanted ? ['Say what your work achieved, with a number you can stand behind'] : []),
+      ...(weak.length
+        ? [`Start with what you did ("Built", "Tested", "Led"), not with: ${names(weak.map(shortLine), 2)}`]
+        : []),
+    ],
   };
 }
 
 function duplicates(resume: Resume): Findings {
   const bullets = filledSections(resume).flatMap((s) => s.lines.filter((l) => l.kind === 'bullet').map((l) => l.text));
-  const key = (text: string) =>
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-  const twice = bullets.filter((text, i) => bullets.findIndex((other) => key(other) === key(text)) < i);
+  const twice = repeatedLines(bullets);
   return {
     score: twice.length === 0 ? 1 : Math.max(0, 1 - twice.length * 0.34),
     good: twice.length === 0 ? ['Nothing is said twice'] : [],
@@ -150,15 +165,21 @@ function duplicates(resume: Resume): Findings {
   };
 }
 
-function readability(resume: Resume): Findings {
+/** More often than this, the same skill in one resume reads as keyword stuffing, to people and to software. */
+const OFTEN = 8;
+
+function readability(resume: Resume, { skills }: Requirement): Findings {
   const lines = filledSections(resume).flatMap((s) => s.lines);
   const long = lines.filter((line) => line.kind === 'bullet' && line.text.length > 220).length;
   const count = resumeToText(resume).split(/\s+/).length;
+  const text = resumeToText(resume).toLowerCase();
+  const stuffed = skills.map((s) => s.label).filter((label) => text.split(label.toLowerCase()).length - 1 > OFTEN);
   const symbols = /[\u2190-\u2BFF\u{1F300}-\u{1FAFF}\uE000-\uF8FF\t]/u.test(resumeToText(resume));
   const improve = [
     ...(long ? [`${plural(long, 'bullet is', 'bullets are')} longer than two lines`] : []),
     ...(count > 1100 ? [`About ${count} words: aim for two pages (up to about 1,000)`] : []),
     ...(count < 120 ? ['Very short: a reader learns little about your work'] : []),
+    ...(stuffed.length ? [`Named very often, which looks like keyword stuffing: ${names(stuffed)}`] : []),
     ...(symbols ? ['Icons or special symbols may turn into unreadable characters'] : []),
   ];
   return {
@@ -170,15 +191,14 @@ function readability(resume: Resume): Findings {
 
 export function atsReport(resume: Resume, requirement: Requirement, target: JobTarget, now: Date): AtsReport {
   const match = matchReport(requirement, resume);
-  const label = new Map(requirement.skills.map((s) => [s.name, s.label]));
+  const word = labelIn(requirement);
+  const label = ({ unit }: UnitResult) => unitLabel(unit, word);
   const shown = new Set([...match.proven, ...match.listedOnly].map((s) => s.label));
-  const by = (...necessity: string[]) =>
-    requirement.skills
-      .filter((s) => necessity.includes(requirement.necessity[s.name] ?? 'mentioned'))
-      .map((s) => label.get(s.name) ?? s.name);
+  const by = (...necessity: Necessity[]) => match.requirements.filter((r) => necessity.includes(r.unit.necessity));
   // A posting that never says "required" still has its keywords.
-  const mandatory = by('mandatory').length > 0 ? by('mandatory') : by('mentioned');
-  const others = by('mandatory').length > 0 ? by('mentioned', 'preferred') : by('preferred');
+  const saysRequired = by('mandatory').length > 0;
+  const mandatory = saysRequired ? by('mandatory') : by('mentioned');
+  const others = saysRequired ? by('mentioned', 'preferred') : by('preferred');
   const proven = match.proven.map((s) => s.label);
 
   const role = (): Findings | undefined => {
@@ -206,11 +226,11 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
   const all: ReadonlyArray<[id: string, label: string, weight: number, findings: Findings | undefined]> = [
     [
       'mandatory',
-      by('mandatory').length > 0 ? 'Required keywords' : 'Keywords of the job',
+      saysRequired ? 'Required keywords' : 'Keywords of the job',
       30,
-      keywords(mandatory, shown, by('mandatory').length > 0 ? 'required' : 'named'),
+      keywords(mandatory, label, saysRequired ? 'required' : 'named'),
     ],
-    ['preferred', 'Other keywords', 10, keywords(others, shown, 'other')],
+    ['preferred', 'Other keywords', 10, keywords(others, label, 'other')],
     ['role', 'Role in the headline', 10, role()],
     ['experience', 'Skills shown in your work', 15, relevance()],
     ['headings', 'Sections and headings', 10, headings(resume)],
@@ -218,7 +238,7 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
     ['dates', 'Dates', 5, dates(resume, now)],
     ['achievements', 'Results', 5, achievements(resume)],
     ['duplicates', 'Repetition', 5, duplicates(resume)],
-    ['readability', 'Readability', 5, readability(resume)],
+    ['readability', 'Readability', 5, readability(resume, requirement)],
   ];
   const categories = all.flatMap(([id, name, weight, findings]): AtsCategory[] =>
     findings ? [{ id, label: name, weight, ...findings }] : [],
@@ -227,7 +247,10 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
   return {
     score: total ? Math.round((100 * categories.reduce((sum, c) => sum + c.score * c.weight, 0)) / total) : 0,
     categories,
-    missingMandatory: by('mandatory').filter((skill) => !shown.has(skill)),
+    skills: skillOverview(requirement, resume),
+    missingMandatory: by('mandatory')
+      .filter((r) => !r.met)
+      .map(label),
     missingKeywords: match.missing.map((s) => s.label),
     provenSkills: proven,
     onlyListed: match.listedOnly.map((s) => s.label),

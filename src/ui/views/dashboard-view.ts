@@ -1,5 +1,12 @@
 /** Dashboard: where the search stands, counted from the user's own searches and applications. */
-import type { AppState } from '../../app/store';
+import {
+  APPLICATION_DATASETS,
+  JOB_DATASETS,
+  type ApplicationDatasetId,
+  type JobDatasetId,
+} from '../../insights/datasets';
+import { datasetFilters, type Filters } from '../../app/filters';
+import { visibleResults, type AppState } from '../../app/store';
 import type { SourceId } from '../../model/types';
 import { sourceInfo } from '../../jobs/source-factory';
 import {
@@ -12,26 +19,45 @@ import {
   RANGES,
   relevant,
   scoreDistribution,
-  seenWithin,
   skillDemand,
   skillGaps,
   startedWithin,
   top,
   type Range,
 } from '../../insights/statistics';
+import { PERIODS, type Period } from '../../insights/report';
 import { reminders } from '../../tracker/application';
 import { assistantBox } from '../components/assistant-box';
 import { barChart, columnChart } from '../components/charts';
 import { emptyState } from '../components/empty';
 import { button, checkbox, selectField } from '../components/forms';
+import { openReport } from '../components/report-dialog';
 import { reminderList } from '../components/reminder-list';
 import { h, mount, timeAgo, type Child } from '../dom';
+import { icon, type IconName } from '../icons';
 import { changed, type ViewFactory } from '../view';
 
 const card = (title: string, content: Child, note = ''): HTMLElement =>
   h('section', { class: 'chart-card' }, h('h3', {}, title), note ? h('p', { class: 'hint' }, note) : null, content);
 
 const none = (text: string): HTMLElement => h('p', { class: 'hint' }, text);
+
+const TILE_ICON: Readonly<Record<JobDatasetId | ApplicationDatasetId | 'saved', IconName>> = {
+  discovered: 'results',
+  eligible: 'check',
+  strong: 'star',
+  fresh: 'clock',
+  saved: 'saved',
+  relocation: 'move',
+  sponsorship: 'document',
+  check: 'question',
+  ineligible: 'ban',
+  sent: 'send',
+  interviews: 'interview',
+  offers: 'trophy',
+  rejected: 'cross',
+  followUps: 'clock',
+};
 
 const PRIORITY = { high: 'learn first', medium: 'worth learning', low: 'rarely asked' } as const;
 
@@ -42,10 +68,13 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
   const body = h('div', {});
 
   const show = (state: AppState) => {
-    const inRange = seenWithin(state.results, state.seen, range, now());
-    const results = inRange.filter(
-      (r) => (!source || r.job.source === source) && (!onlyOpen || !r.blocked) && !r.excluded,
-    );
+    /** What the choices above the numbers mean for a list: the lists behind the numbers get the same. */
+    const selection: Partial<Filters> = {
+      found: range,
+      sources: source ? [source] : [],
+      showBlocked: !onlyOpen,
+    };
+    const results = visibleResults({ ...state, filters: datasetFilters('discovered', selection) }, now());
     const applications = startedWithin(state.applications, range, now());
     const numbers = overview({ results, saved: state.saved, applications, fresh: state.fresh });
     const steps = funnel(applications);
@@ -53,15 +82,23 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
     const gaps = skillGaps(results).slice(0, 8);
     const sources = [...new Set(state.results.map((r) => r.job.source))];
 
-    const tile = (label: string, value: number, go: () => void, id: string) =>
+    const tile = (key: keyof typeof TILE_ICON, label: string, value: number, go: () => void, id: string = key) =>
       h(
         'button',
-        { type: 'button', class: 'tile', 'data-testid': `tile-${id}`, onclick: go },
+        {
+          type: 'button',
+          class: `tile is-${key}${value === 0 ? ' is-zero' : ''}`,
+          'data-testid': `tile-${id}`,
+          onclick: go,
+        },
+        h('span', { class: 'tile-icon', 'aria-hidden': 'true' }, icon(TILE_ICON[key])),
         h('span', { class: 'tile-value' }, value),
         h('span', { class: 'tile-label' }, label),
       );
-    const jobs = () => controller.goTo('results');
-    const tracker = () => controller.goTo('tracker');
+    const jobTile = (id: JobDatasetId) =>
+      tile(id, JOB_DATASETS[id].label, numbers[id], () => controller.search.openDataset(id, selection));
+    const applicationTile = (id: ApplicationDatasetId, testId: string = id) =>
+      tile(id, APPLICATION_DATASETS[id].label, numbers[id], () => controller.openApplications(id, range), testId);
 
     mount(
       body,
@@ -84,7 +121,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
             document.getElementById('d-source')?.focus();
           },
         ),
-        checkbox('d-open', 'Only jobs open to me', onlyOpen, (on) => {
+        checkbox('d-open', 'Leave out ineligible jobs', onlyOpen, (on) => {
           onlyOpen = on;
           show(controller.store.get());
           document.getElementById('d-open')?.focus();
@@ -92,17 +129,31 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
       ),
       h(
         'div',
+        { class: 'tiles main' },
+        jobTile('discovered'),
+        jobTile('eligible'),
+        jobTile('strong'),
+        jobTile('fresh'),
+        tile('saved', 'Saved', numbers.saved, () => controller.goTo('saved')),
+      ),
+      h('h3', { class: 'group-title' }, 'Can you take the others?'),
+      h(
+        'div',
         { class: 'tiles' },
-        tile('Jobs found', numbers.discovered, jobs, 'discovered'),
-        tile('Open to you', numbers.eligible, jobs, 'eligible'),
-        tile('Strong matches', numbers.strong, jobs, 'strong'),
-        tile('New since the search before', numbers.fresh, jobs, 'fresh'),
-        tile('Saved', numbers.saved, () => controller.goTo('saved'), 'saved'),
-        tile('Applications sent', numbers.sent, tracker, 'sent'),
-        tile('Interviews scheduled', numbers.interviews, tracker, 'interviews'),
-        tile('Offers', numbers.offers, tracker, 'offers'),
-        tile('Rejected', numbers.rejected, tracker, 'rejected'),
-        tile('Follow-ups planned', numbers.followUps, tracker, 'follow-ups'),
+        jobTile('relocation'),
+        jobTile('sponsorship'),
+        jobTile('check'),
+        jobTile('ineligible'),
+      ),
+      h('h3', { class: 'group-title' }, 'Applications'),
+      h(
+        'div',
+        { class: 'tiles' },
+        applicationTile('sent'),
+        applicationTile('interviews'),
+        applicationTile('offers'),
+        applicationTile('rejected'),
+        applicationTile('followUps', 'follow-ups'),
       ),
       reminderList(reminders(state.applications, now()), controller),
       h('h3', { class: 'group-title' }, 'Your applications'),
@@ -117,10 +168,31 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
         card(
           'Applications per week',
           sent
-            ? columnChart('Applications per week', applicationTrend(applications, now()))
+            ? columnChart('Applications per week', applicationTrend(applications, now()), {
+                steps: 'Week starting on Monday',
+                amount: 'Applications sent',
+              })
             : none('No applications sent yet.'),
-          sent ? 'Weeks by their Monday.' : '',
         ),
+      ),
+      h('h3', { class: 'group-title' }, 'Reports'),
+      h(
+        'p',
+        { class: 'hint' },
+        'New matches, applications and skills of the last days, to read, print or keep as CSV or PDF. A report is made when you open it; nothing runs in the background.',
+      ),
+      h(
+        'div',
+        { class: 'actions reports' },
+        (Object.entries(PERIODS) as [Period, (typeof PERIODS)[Period]][]).map(([period, { label, days }]) => {
+          const last = state.reports[period];
+          const due = !!state.searchedAt && (!last || now().getTime() - Date.parse(last) >= days * 86_400_000);
+          return button(
+            [icon('document'), label, due ? h('span', { class: 'badge new' }, 'New') : null],
+            () => openReport(controller, period, now()),
+            { css: 'secondary with-icon', 'data-testid': `report-${period}` },
+          );
+        }),
       ),
       h('h3', { class: 'group-title' }, 'The jobs you found'),
       results.length === 0
@@ -142,7 +214,10 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
         : h(
             'div',
             { class: 'charts' },
-            card('Scores', columnChart('Jobs by score', scoreDistribution(results)), 'Number of jobs per score group.'),
+            card(
+              'Scores',
+              columnChart('Jobs by score', scoreDistribution(results), { steps: 'Score out of 100', amount: 'Jobs' }),
+            ),
             card(
               'Way of working',
               barChart('Jobs by way of working', byArrangement(results), { total: results.length }),
@@ -160,7 +235,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
                   return own ? `${own.good} good, average ${own.averageScore}` : '';
                 },
               }),
-              '"Good" means a score of 50 or more and open to you.',
+              '"Good" means a score of 50 or more and not ruled out for you.',
             ),
             card(
               'Skills asked for most',
@@ -169,7 +244,7 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
                     total: relevant(results).length,
                   })
                 : none('No jobs in your field yet.'),
-              'In jobs that are open to you and in your field.',
+              'In jobs in your field that are not ruled out for you.',
             ),
             card(
               'What to learn next',
@@ -209,7 +284,9 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
       body,
     ),
     update: (state, before) => {
-      if (changed(state, before, 'results', 'applications', 'saved', 'fresh', 'searchedAt', 'assistantReady')) {
+      if (
+        changed(state, before, 'results', 'applications', 'saved', 'fresh', 'searchedAt', 'assistantReady', 'reports')
+      ) {
         showLead(state);
         show(state);
       }
