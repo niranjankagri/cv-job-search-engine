@@ -32,13 +32,13 @@
   align-items: center;
   gap: 0.5rem 1rem;
 }
-.compare {
+.job-compare {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-.compare th,
-.compare td {
+.job-compare th,
+.job-compare td {
   padding: 0.5rem 0.7rem;
   text-align: start;
   vertical-align: top;
@@ -46,25 +46,25 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.compare thead th .hint {
+.job-compare thead th .hint {
   display: block;
   font-weight: 400;
 }
-.compare tbody th {
+.job-compare tbody th {
   color: var(--muted);
   font-weight: 600;
 }
-.compare thead td,
-.compare tbody th {
+.job-compare thead td,
+.job-compare tbody th {
   width: 9.5rem;
 }
-.compare .differs {
+.job-compare .differs {
   background: var(--accent-soft);
 }
-.compare .best {
+.job-compare .best {
   font-weight: 650;
 }
-.compare .best .badge {
+.job-compare .best .badge {
   margin-inline-start: 0.4rem;
 }
 .compare-actions {
@@ -78,31 +78,31 @@
 }
 /* On a phone every question is a block, with one line for each job. */
 @media (max-width: 760px) {
-  .compare,
-  .compare tbody,
-  .compare tr,
-  .compare tbody th,
-  .compare td {
+  .job-compare,
+  .job-compare tbody,
+  .job-compare tr,
+  .job-compare tbody th,
+  .job-compare td {
     display: block;
     width: auto;
   }
-  .compare thead {
+  .job-compare thead {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .compare tbody tr {
+  .job-compare tbody tr {
     padding: 0.4rem 0;
     border-bottom: 1px solid var(--line);
   }
-  .compare tbody th,
-  .compare tbody td {
+  .job-compare tbody th,
+  .job-compare tbody td {
     border: none;
     padding-block: 0.2rem;
   }
-  .compare td[data-job]::before {
+  .job-compare td[data-job]::before {
     content: attr(data-job) ': ';
     font-weight: 600;
   }

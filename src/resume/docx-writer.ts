@@ -62,7 +62,7 @@ function stylesXml({ accent, font, nameSize, headingSize, textSize, capitals, li
   const centre = centered ? '<w:jc w:val="center"/>' : '';
   const border = line ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="${accent}"/></w:pBdr>` : '';
   const styles = [
-    style('Normal', 'Normal', '<w:spacing w:after="60"/>', ''),
+    style('Normal', 'Normal', '<w:widowControl/><w:spacing w:after="60"/>', ''),
     style('Title', 'Title', `<w:spacing w:after="0"/>${centre}`, `<w:b/>${color}${size(nameSize)}`),
     style('Subtitle', 'Subtitle', `<w:spacing w:after="40"/>${centre}`, size(textSize + 2)),
     style('Contact', 'Contact', `<w:spacing w:after="0"/>${centre}`, '<w:color w:val="444444"/>'),
@@ -77,7 +77,7 @@ function stylesXml({ accent, font, nameSize, headingSize, textSize, capitals, li
     style(
       'ListBullet',
       'List Bullet',
-      '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/>',
+      '<w:keepLines/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/>',
       '',
     ),
     style('Letter', 'Letter', '<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>', ''),

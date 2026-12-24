@@ -2,11 +2,12 @@
  * CV + profile + job -> a resume for that job.
  *
  * The rule above all others: the resume never claims anything the person did not. Tailoring only selects a title
- * the person has, adds a line that names their own matching skills, and changes the order of skills and bullets.
+ * the person has, names their own matching skills in the summary, and changes the order of skills and bullets.
  * What the job asks for and the CV lacks is reported to the user (requirement.ts), never written in.
  */
 import { isSoftSkill, titleMatcher } from '../knowledge';
 import { headerLines, parseHeadline } from '../cv/profile-parser';
+import { isAchievement } from '../cv/cv-details';
 import { splitSections, type Section, type SectionKind } from '../cv/sections';
 import { writtenLanguage } from '../match/job-features';
 import type { Profile } from '../model/types';
@@ -147,15 +148,49 @@ export function originalResume(cvText: string, profile: Profile): Resume {
   };
 }
 
+/** For a CV without a summary: role, years and proven skills, all of them facts of the CV. */
+function summaryFrom(
+  profile: Profile,
+  headline: string,
+  matching: readonly string[],
+  atWork: ReadonlyMap<string, unknown>,
+  words: (name: string) => string[],
+): string | undefined {
+  const years = Math.floor(profile.yearsOfExperience);
+  const proven = matching.filter((name) => atWork.has(name)).slice(0, 5);
+  if (!headline || (years < 1 && proven.length === 0)) return undefined;
+  const role = years >= 1 ? `${headline} with ${years} ${years === 1 ? 'year' : 'years'} of experience` : headline;
+  const skills = proven.map((name) => words(name)[0] ?? name);
+  const listed = skills.length > 1 ? `${skills.slice(0, -1).join(', ')} and ${skills.at(-1)}` : skills[0];
+  return `${role}${listed ? `, having worked with ${listed}` : ''}.`;
+}
+
 export function tailorResume(cvText: string, profile: Profile, target: JobTarget): TailoredResume {
   const sections = splitSections(cvText);
   const requirement = readRequirement(target, profile);
   const asked = new Set(requirement.skills.map((s) => s.name));
   const has = new Set(profile.skills.map((s) => s.name.toLowerCase()));
-  const matching = requirement.skills.map((s) => s.name).filter((name) => has.has(name.toLowerCase()));
+  const isRequired = (name: string) => requirement.necessity[name] === 'mandatory';
+  // What the job requires comes first, then its other skills; each in the order of the posting.
+  const matching = requirement.skills
+    .map((s) => s.name)
+    .filter((name) => has.has(name.toLowerCase()))
+    .sort((a, b) => Number(isRequired(b)) - Number(isRequired(a)));
   const words = cvWords(cvText, sections, profile, requirement);
   const own = customSkills(profile);
-  const relevance = (text: string) => [...skillWordings(text, own).keys()].filter((s) => asked.has(s)).length;
+  /** Required skills count double; between equal bullets the one with a result in numbers goes first. */
+  const relevance = (text: string) => {
+    const named = [...skillWordings(text, own).keys()].filter((s) => asked.has(s));
+    const points = named.reduce((sum, name) => sum + (isRequired(name) ? 2 : 1), 0);
+    return points > 0 && isAchievement(text) ? points + 0.5 : points;
+  };
+  const atWork = skillWordings(
+    sections
+      .filter((s) => s.kind === 'experience' || s.kind === 'projects')
+      .flatMap((s) => s.lines)
+      .join('\n'),
+    own,
+  );
   const changes: string[] = [];
 
   const headline = chooseHeadline(profile, target.title);
@@ -173,9 +208,16 @@ export function tailorResume(cvText: string, profile: Profile, target: JobTarget
       const summary: ResumeLine[] = text ? [{ kind: 'text', text }] : lines;
       // The added sentence is English, so a CV in another language goes without it.
       if (writtenLanguage(cvText)) return summary;
+      if (summary.length === 0) {
+        const written = summaryFrom(profile, headline, matching, atWork, words);
+        if (written) changes.push('Summary: your CV has none, so one sentence was written from its facts');
+        return written ? [{ kind: 'text', text: written }] : [];
+      }
       const mentioned = skillWordings(lines.map((l) => l.text).join('\n'), own);
       const extra = matching
         .filter((s) => !mentioned.has(s))
+        // A skill that a job of theirs shows is better proof than one from a list.
+        .sort((a, b) => Number(atWork.has(b)) - Number(atWork.has(a)))
         .slice(0, 6)
         .map((s) => words(s)[0] ?? s);
       if (extra.length === 0) return summary;

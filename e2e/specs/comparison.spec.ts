@@ -17,7 +17,7 @@ test.describe('job comparison', () => {
     await expect(bar).toContainText('2 of 4 to compare');
     await page.getByTestId('open-comparison').click();
     const dialog = page.getByRole('dialog', { name: 'Compare jobs' });
-    const table = dialog.getByTestId('comparison');
+    const table = dialog.getByTestId('job-comparison');
     await expect(table.getByRole('rowheader', { name: /^Overall match/ })).toBeVisible();
     const all = await table.locator('tbody tr').count();
     await dialog.getByLabel('Only where they differ').check();

@@ -12,6 +12,8 @@ import { titleSimilarity } from '../match/rules/title-rule';
 import { unitLabel, type UnitResult } from '../match/coverage';
 import type { Necessity } from '../match/requirements';
 import { labelIn, matchReport, type JobTarget, type Requirement } from './requirement';
+import { repeatedLines } from './similar-lines';
+import { skillOverview, type SkillOverview } from './skill-overview';
 import { filledSections, resumeToText, type Resume } from './resume';
 
 export interface AtsCategory {
@@ -28,6 +30,7 @@ export interface AtsReport {
   /** 0-100. */
   readonly score: number;
   readonly categories: readonly AtsCategory[];
+  readonly skills: SkillOverview;
   readonly missingMandatory: readonly string[];
   readonly missingKeywords: readonly string[];
   readonly provenSkills: readonly string[];
@@ -129,26 +132,32 @@ function dates(resume: Resume, now: Date): Findings | undefined {
   };
 }
 
+/** Says what the job was, not what the person did. */
+const WEAK_START =
+  /^(?:responsible for|duties include|tasked with|worked on|involved in|helped (?:with|to)|assisted)\b/i;
+const shortLine = (text: string): string => `"${text.length > 45 ? `${text.slice(0, 42).trimEnd()}...` : text}"`;
+
 function achievements(resume: Resume): Findings | undefined {
   const bullets = workLines(resume).filter((line) => line.kind === 'bullet');
   if (bullets.length === 0) return undefined;
   const results = bullets.filter((line) => isAchievement(line.text)).length;
   const wanted = Math.max(1, Math.round(bullets.length / 3));
+  const weak = bullets.map((line) => line.text).filter((text) => WEAK_START.test(text));
   return {
     score: Math.min(1, results / wanted),
     good: results ? [`${plural(results, 'bullet')} state${results === 1 ? 's' : ''} a result in numbers`] : [],
-    improve: results < wanted ? ['Say what your work achieved, with a number you can stand behind'] : [],
+    improve: [
+      ...(results < wanted ? ['Say what your work achieved, with a number you can stand behind'] : []),
+      ...(weak.length
+        ? [`Start with what you did ("Built", "Tested", "Led"), not with: ${names(weak.map(shortLine), 2)}`]
+        : []),
+    ],
   };
 }
 
 function duplicates(resume: Resume): Findings {
   const bullets = filledSections(resume).flatMap((s) => s.lines.filter((l) => l.kind === 'bullet').map((l) => l.text));
-  const key = (text: string) =>
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-  const twice = bullets.filter((text, i) => bullets.findIndex((other) => key(other) === key(text)) < i);
+  const twice = repeatedLines(bullets);
   return {
     score: twice.length === 0 ? 1 : Math.max(0, 1 - twice.length * 0.34),
     good: twice.length === 0 ? ['Nothing is said twice'] : [],
@@ -156,15 +165,21 @@ function duplicates(resume: Resume): Findings {
   };
 }
 
-function readability(resume: Resume): Findings {
+/** More often than this, the same skill in one resume reads as keyword stuffing, to people and to software. */
+const OFTEN = 8;
+
+function readability(resume: Resume, { skills }: Requirement): Findings {
   const lines = filledSections(resume).flatMap((s) => s.lines);
   const long = lines.filter((line) => line.kind === 'bullet' && line.text.length > 220).length;
   const count = resumeToText(resume).split(/\s+/).length;
+  const text = resumeToText(resume).toLowerCase();
+  const stuffed = skills.map((s) => s.label).filter((label) => text.split(label.toLowerCase()).length - 1 > OFTEN);
   const symbols = /[\u2190-\u2BFF\u{1F300}-\u{1FAFF}\uE000-\uF8FF\t]/u.test(resumeToText(resume));
   const improve = [
     ...(long ? [`${plural(long, 'bullet is', 'bullets are')} longer than two lines`] : []),
     ...(count > 1100 ? [`About ${count} words: aim for two pages (up to about 1,000)`] : []),
     ...(count < 120 ? ['Very short: a reader learns little about your work'] : []),
+    ...(stuffed.length ? [`Named very often, which looks like keyword stuffing: ${names(stuffed)}`] : []),
     ...(symbols ? ['Icons or special symbols may turn into unreadable characters'] : []),
   ];
   return {
@@ -223,7 +238,7 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
     ['dates', 'Dates', 5, dates(resume, now)],
     ['achievements', 'Results', 5, achievements(resume)],
     ['duplicates', 'Repetition', 5, duplicates(resume)],
-    ['readability', 'Readability', 5, readability(resume)],
+    ['readability', 'Readability', 5, readability(resume, requirement)],
   ];
   const categories = all.flatMap(([id, name, weight, findings]): AtsCategory[] =>
     findings ? [{ id, label: name, weight, ...findings }] : [],
@@ -232,6 +247,7 @@ export function atsReport(resume: Resume, requirement: Requirement, target: JobT
   return {
     score: total ? Math.round((100 * categories.reduce((sum, c) => sum + c.score * c.weight, 0)) / total) : 0,
     categories,
+    skills: skillOverview(requirement, resume),
     missingMandatory: by('mandatory')
       .filter((r) => !r.met)
       .map(label),

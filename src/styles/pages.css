@@ -97,6 +97,7 @@
   height: 0.7rem;
   display: block;
 }
+.coverage .bar-track,
 .ats .bar-track {
   background: var(--track);
   border-radius: 4px;

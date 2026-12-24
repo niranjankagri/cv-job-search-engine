@@ -58,7 +58,7 @@ function table(controller: Controller, results: readonly ScoredJob[], onlyDiffer
     { class: 'table-wrap compare-wrap', tabindex: 0, role: 'region', 'aria-label': 'Comparison' },
     h(
       'table',
-      { class: 'compare', 'data-testid': 'comparison' },
+      { class: 'job-compare', 'data-testid': 'job-comparison' },
       h(
         'thead',
         {},
