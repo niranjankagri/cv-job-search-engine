@@ -11,6 +11,7 @@ import { levelOfTitle, type Level } from '../knowledge/titles';
 import type { Job } from '../model/types';
 import { arrangementOf, type Arrangement } from './arrangement';
 import { employmentTypes, type EmploymentType } from './employment';
+import { levelOfText, readExperience, type ExperienceDemand } from './experience';
 import { parsePlace, placeOfTitle, type Place } from './place';
 import { skillRequirements, type SkillRequirement } from './requirements';
 import { parseSalary, type Salary } from './salary';
@@ -42,7 +43,10 @@ export interface JobFeatures {
   readonly family?: RoleFamily;
   readonly asksLeadership: boolean;
   readonly timeZone?: TimeZoneDemand;
+  /** From the title, or else from what the text says about the job. */
   readonly level?: Level;
+  /** Years at least and at most, and whether the job is meant for beginners. */
+  readonly experience?: ExperienceDemand;
   /** "5+ years of experience" -> 5. */
   readonly requiredYears?: number;
   readonly languages: readonly LanguageDemand[];
@@ -115,15 +119,8 @@ const LEADERSHIP =
 
 export const mentionsLeadership = (text: string): boolean => LEADERSHIP.test(text);
 
-const YEARS =
-  /(\d{1,2})\s*\+?\s*(?:-|–|to)?\s*(?:\d{1,2}\s*)?\+?\s*(?:years?|yrs?|jahre?n?)\b[^.\n]{0,60}?\b(experience|erfahrung|berufserfahrung|in a similar role|of professional)/i;
-const YEARS_BEFORE = /(?:experience|erfahrung)[^.\n]{0,30}?\b(\d{1,2})\s*\+?\s*(?:years?|yrs?|jahre)/i;
-
-export function requiredYears(text: string): number | undefined {
-  const match = YEARS.exec(text) ?? YEARS_BEFORE.exec(text);
-  const years = match?.[1] ? Number(match[1]) : undefined;
-  return years !== undefined && years >= 1 && years <= 20 ? years : undefined;
-}
+/** The years a text asks for at least; undefined for none, and for "0-1 years". */
+export const requiredYears = (text: string): number | undefined => readExperience('', text)?.min || undefined;
 
 const cache = new Map<string, { readonly job: Job; readonly features: JobFeatures }>();
 
@@ -142,8 +139,12 @@ export function jobFeatures(job: Job): JobFeatures {
   // "Remote" or "Anywhere" says less than a title that names the place.
   const place =
     (arrangement.kind === 'remote' && (stated.unknown || stated.anywhere) && placeOfTitle(job.title)) || stated;
-  const years = requiredYears(job.description);
-  const level = levelOfTitle(job.title);
+  const experience = readExperience(job.title, job.description);
+  const years = experience?.min;
+  const level =
+    levelOfTitle(job.title) ??
+    levelOfText(job.description) ??
+    (experience?.audience && (experience.audience === 'intern' ? 'intern' : 'junior'));
   const writtenIn = writtenLanguage(job.description);
   const features: JobFeatures = {
     hardSkills: skills.filter((name) => !isSoftSkill(name)),
@@ -161,6 +162,7 @@ export function jobFeatures(job: Job): JobFeatures {
     place,
     text,
     ...(level ? { level } : {}),
+    ...(experience ? { experience } : {}),
     ...(years ? { requiredYears: years } : {}),
     ...(writtenIn ? { writtenIn } : {}),
   };

@@ -7,6 +7,7 @@ import { roleFamily, type RoleFamily } from '../../knowledge/role-families';
 import { TermMatcher } from '../../knowledge/term-matcher';
 import type { Job, Profile, RuleResult } from '../../model/types';
 import type { JobFeatures } from '../job-features';
+import type { ScoreLimits } from '../limits';
 
 /** Profile data prepared once per scoring run (not once per job). */
 export interface ProfileIndex {
@@ -27,6 +28,8 @@ export interface RuleContext {
   readonly features: JobFeatures;
   readonly index: ProfileIndex;
   readonly now: Date;
+  /** Highest scores for serious mismatches; the usual ones when left out. */
+  readonly limits?: ScoreLimits;
 }
 
 export interface ScoringRule {

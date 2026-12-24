@@ -112,7 +112,15 @@ export class Controller {
       say: (message) => this.store.update({ status: { kind: 'idle', message } }),
       goTo: (step) => this.goTo(step),
     };
-    const scorer = deps.scorer ?? new Scorer(undefined, this.now, () => this.store.get().settings.weights);
+    const settings = () => this.store.get().settings;
+    const scorer =
+      deps.scorer ??
+      new Scorer(
+        undefined,
+        this.now,
+        () => settings().weights,
+        () => settings().limits,
+      );
     const cache = deps.cache ?? keyValueCache(storage.keyValueStore);
     this.search = new SearchActions(context, deps.http, cache, scorer, deps.wait);
     this.tracker = new TrackerActions(context);

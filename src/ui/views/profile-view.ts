@@ -217,7 +217,8 @@ export const profileView: ViewFactory = ({ controller, now }) => {
   const flag = (
     id: string,
     label: string,
-    name: 'remote' | 'onsite' | 'relocate' | 'hybrid' | 'needsVisa' | 'wantsRelocationHelp' | 'englishOnly',
+    name:
+      'remote' | 'onsite' | 'relocate' | 'hybrid' | 'needsVisa' | 'wantsRelocationHelp' | 'englishOnly' | 'lowerLevels',
     fallback = false,
   ) => checkbox(id, label, preference[name] ?? fallback, (on) => prefer({ [name]: on }));
 
@@ -277,6 +278,19 @@ export const profileView: ViewFactory = ({ controller, now }) => {
         (relevantYears) => update({ relevantYears }),
         { max: 50, step: 0.5, hint: 'Compared with the years a job asks for.' },
       ),
+    ),
+    h(
+      'fieldset',
+      { class: 'where', 'data-testid': 'wanted-levels' },
+      h('legend', {}, 'Levels you want'),
+      checkGroup(
+        'pref-levels',
+        'Only these levels (none: yours and the next ones)',
+        LEVELS.map((level) => [level, LEVEL_LABELS[level]] as const),
+        preference.levels ?? [],
+        (levels) => prefer({ levels }),
+      ),
+      flag('pref-lower', 'Also jobs below my level, such as entry-level ones', 'lowerLevels'),
     ),
     checkbox('leadership', 'I have led people', profile.leadership ?? false, (leadership) => update({ leadership })),
 

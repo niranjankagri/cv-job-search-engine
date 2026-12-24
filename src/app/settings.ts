@@ -1,4 +1,5 @@
 /** Choices of the user that are not about the search itself. Every default is the careful one. */
+import { DEFAULT_LIMITS, type ScoreLimits } from '../match/limits';
 import { DEFAULT_WEIGHTS, type Weights } from '../match/scorer';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -17,6 +18,8 @@ export interface Settings {
   /** Offer wording from the language model on the app's server. The text in question is then sent there. */
   readonly useServerAssistant: boolean;
   readonly weights: Weights;
+  /** Highest scores for serious mismatches. */
+  readonly limits: ScoreLimits;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,23 +31,28 @@ export const DEFAULT_SETTINGS: Settings = {
   useAssistant: false,
   useServerAssistant: false,
   weights: DEFAULT_WEIGHTS,
+  limits: DEFAULT_LIMITS,
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Known names with a number from 0 to 100; anything odd falls back to its default. */
+function readNumbers<T extends Readonly<Record<string, number>>>(value: unknown, defaults: T): Record<keyof T, number> {
+  const stored = isObject(value) ? value : {};
+  return Object.fromEntries(
+    Object.entries(defaults).map(([name, normal]) => {
+      const number = stored[name];
+      return [name, typeof number === 'number' && number >= 0 && number <= 100 ? number : normal];
+    }),
+  ) as Record<keyof T, number>;
+}
 
 /** Stored or imported settings, each value checked on its own; anything odd falls back to its default. */
 export function readSettings(value: unknown): Settings {
   if (!isObject(value)) return DEFAULT_SETTINGS;
   type Flag = 'remember' | 'keepDocuments' | 'showLogos' | 'compactCards' | 'useAssistant' | 'useServerAssistant';
   const flag = (key: Flag) => (typeof value[key] === 'boolean' ? value[key] : DEFAULT_SETTINGS[key]);
-  const stored = isObject(value.weights) ? value.weights : {};
-  const weights = Object.fromEntries(
-    Object.entries(DEFAULT_WEIGHTS).map(([name, normal]) => {
-      const weight = stored[name];
-      return [name, typeof weight === 'number' && weight >= 0 && weight <= 100 ? weight : normal];
-    }),
-  ) as unknown as Weights;
   return {
     theme: value.theme === 'light' || value.theme === 'dark' ? value.theme : 'system',
     remember: flag('remember'),
@@ -53,6 +61,7 @@ export function readSettings(value: unknown): Settings {
     compactCards: flag('compactCards'),
     useAssistant: flag('useAssistant'),
     useServerAssistant: flag('useServerAssistant'),
-    weights,
+    weights: readNumbers(value.weights, DEFAULT_WEIGHTS),
+    limits: readNumbers(value.limits, DEFAULT_LIMITS),
   };
 }

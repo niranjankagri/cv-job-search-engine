@@ -1,5 +1,6 @@
 /** Settings: look, how jobs are scored, privacy, and the user's data (backup, restore, delete). */
 import type { Theme } from '../../app/settings';
+import { DEFAULT_LIMITS, type ScoreLimits } from '../../match/limits';
 import { DEFAULT_WEIGHTS, type Weights } from '../../match/scorer';
 import { confirmDialog } from '../components/dialog';
 import { button, checkbox, selectField } from '../components/forms';
@@ -17,6 +18,13 @@ const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
   salary: 'Salary',
 };
 
+const LIMIT_LABEL: Readonly<Record<keyof ScoreLimits, string>> = {
+  unrelated: 'Another profession',
+  careerStart: 'For beginners, and you are experienced',
+  overqualified: 'Below your level, or not one you chose',
+  underqualified: 'Far above your experience',
+};
+
 const KIND = { cv: 'CV', resume: 'Resume', letter: 'Cover letter' } as const;
 
 export const settingsView: ViewFactory = ({ controller, now }) => {
@@ -25,13 +33,11 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
   const set = controller.data.setSettings.bind(controller.data);
   const total = Object.values(settings.weights).reduce((sum, weight) => sum + weight, 0) || 1;
 
-  const weight = (name: keyof Weights): HTMLElement => {
-    const value = settings.weights[name];
-    const id = `weight-${name}`;
-    return h(
+  const slider = (id: string, label: string, value: number, note: string, onChange: (value: number) => void) =>
+    h(
       'div',
       { class: 'weight' },
-      h('label', { for: id }, WEIGHT_LABEL[name]),
+      h('label', { for: id }, label),
       h('input', {
         id,
         type: 'range',
@@ -39,10 +45,20 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
         max: 100,
         step: 5,
         value: String(value),
-        onchange: (e: Event) =>
-          set({ weights: { ...settings.weights, [name]: Number((e.target as HTMLInputElement).value) } }),
+        onchange: (e: Event) => onChange(Number((e.target as HTMLInputElement).value)),
       }),
-      h('span', { class: 'hint' }, `${Math.round((100 * value) / total)}%`),
+      h('span', { class: 'hint' }, note),
+    );
+  const weight = (name: keyof Weights): HTMLElement => {
+    const value = settings.weights[name];
+    return slider(`weight-${name}`, WEIGHT_LABEL[name], value, `${Math.round((100 * value) / total)}%`, (next) =>
+      set({ weights: { ...settings.weights, [name]: next } }),
+    );
+  };
+  const limit = (name: keyof ScoreLimits): HTMLElement => {
+    const value = settings.limits[name];
+    return slider(`limit-${name}`, LIMIT_LABEL[name], value, value === 100 ? 'off' : String(value), (next) =>
+      set({ limits: { ...settings.limits, [name]: next } }),
     );
   };
 
@@ -100,6 +116,17 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       ),
       ...(Object.keys(DEFAULT_WEIGHTS) as (keyof Weights)[]).map(weight),
       button('Back to the usual weights', () => set({ weights: DEFAULT_WEIGHTS })),
+    ),
+    section(
+      'limits-heading',
+      'Highest score for a serious mismatch',
+      h(
+        'p',
+        { class: 'hint' },
+        'Such a job may share many skills with you and still be the wrong one. 70 and more is a strong match, 50 a good one; 100 means no limit.',
+      ),
+      ...(Object.keys(DEFAULT_LIMITS) as (keyof ScoreLimits)[]).map(limit),
+      button('Back to the usual limits', () => set({ limits: DEFAULT_LIMITS })),
     ),
     section(
       'privacy-heading',

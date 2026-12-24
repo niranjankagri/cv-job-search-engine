@@ -9,7 +9,8 @@
  * - a job that shares neither skills nor its role with the profile: 15. Without this a nurse would see "Senior
  *   Software Engineer, remote worldwide" as a 26;
  * - a job that needs a language the person lacks: 59, "good" at best. Strong should mean "apply now";
- * - limits a rule sets itself: an unrelated profession (title rule), an old posting (recency rule).
+ * - limits a rule sets itself: an unrelated profession (title rule), a job far below or above the person's experience
+ *   (seniority rule), an old posting (recency rule). The user can change them (match/limits.ts).
  *
  * The score says how well the work fits. Whether the person may take it is judged apart (match/eligibility.ts).
  * The rules are injected, so a test can score with one rule, and new rules plug in without touching this file.
@@ -18,13 +19,14 @@ import { skillField } from '../knowledge';
 import type { Coverage, Job, Profile, Reason, RuleResult, ScoredJob, Verdict } from '../model/types';
 import { judgeEligibility } from './eligibility';
 import { jobFeatures, type JobFeatures } from './job-features';
+import { DEFAULT_LIMITS, type ScoreLimits } from './limits';
 import type { Necessity } from './requirements';
 import { BackgroundRule } from './rules/background-rule';
 import { ExcludeRule } from './rules/exclude-rule';
 import { LanguageRule } from './rules/language-rule';
 import { LocationRule } from './rules/location-rule';
 import { RecencyRule } from './rules/recency-rule';
-import { indexProfile, type ProfileIndex, type ScoringRule } from './rules/rule';
+import { indexProfile, type ProfileIndex, type RuleContext, type ScoringRule } from './rules/rule';
 import { SalaryRule } from './rules/salary-rule';
 import { SeniorityRule } from './rules/seniority-rule';
 import { SkillRule } from './rules/skill-rule';
@@ -114,6 +116,7 @@ export class Scorer {
     private readonly rules: readonly ScoringRule[] = DEFAULT_RULES,
     private readonly now: () => Date = () => new Date(),
     private readonly weights: () => Partial<Weights> = () => DEFAULT_WEIGHTS,
+    private readonly limits: () => ScoreLimits = () => DEFAULT_LIMITS,
   ) {}
 
   /** Scores and sorts: best first; jobs the person cannot take go to the end. */
@@ -121,8 +124,9 @@ export class Scorer {
     const index = indexProfile(profile, (name) => skillField(name) !== undefined);
     const now = this.now();
     const weights = this.weights();
+    const limits = this.limits();
     return jobs
-      .map((job) => this.score(job, index, now, weights))
+      .map((job) => this.score({ job, features: jobFeatures(job), index, now, limits }, weights))
       .sort(
         (a, b) =>
           Number(a.blocked) - Number(b.blocked) ||
@@ -131,9 +135,9 @@ export class Scorer {
       );
   }
 
-  private score(job: Job, index: ProfileIndex, now: Date, weights: Partial<Weights>): ScoredJob {
-    const features = jobFeatures(job);
-    const breakdown = this.rules.map((rule) => rule.evaluate({ job, features, index, now }));
+  private score(context: RuleContext, weights: Partial<Weights>): ScoredJob {
+    const { job, features, index, now } = context;
+    const breakdown = this.rules.map((rule) => rule.evaluate(context));
     const full = weightedScore(breakdown, weights);
     const limit = limitOf(breakdown, full);
     const score = limit?.max ?? full;

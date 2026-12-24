@@ -22,7 +22,8 @@ export class DataActions {
       if (settings.remember) this.storeAll();
     }
     if (settings.keepDocuments !== before.keepDocuments) void documents.setKeeping(settings.keepDocuments);
-    if (settings.weights !== before.weights && store.get().results.length > 0) this.rescore();
+    const scoring = settings.weights !== before.weights || settings.limits !== before.limits;
+    if (scoring && store.get().results.length > 0) this.rescore();
   }
 
   /** Everything a backup carries, as it is on the page now. */

@@ -55,6 +55,10 @@ export interface WorkPreference {
   readonly employment?: readonly EmploymentType[];
   readonly noticeWeeks?: number;
   readonly salary?: { readonly min: number; readonly currency: string };
+  /** Levels the person wants. Not set: their own and the next ones. */
+  readonly levels?: readonly Level[];
+  /** Also content with jobs below their level, such as entry-level ones. */
+  readonly lowerLevels?: boolean;
 }
 
 /** What the engine knows about the person: built from the CV, then edited by the user. */
