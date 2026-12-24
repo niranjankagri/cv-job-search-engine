@@ -102,6 +102,8 @@ export interface AppState {
   readonly presets: readonly SearchPreset[];
   readonly saved: Readonly<Record<string, Job>>;
   readonly dismissed: readonly string[];
+  /** Jobs to put side by side, for this visit. */
+  readonly compared: readonly string[];
   readonly applications: Applications;
   readonly settings: Settings;
   readonly documents: readonly StoredDocument[];

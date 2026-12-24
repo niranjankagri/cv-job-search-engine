@@ -1,4 +1,5 @@
 /** Searching the boards, ranking what they answer, and choosing what is shown. */
+import { MAX_COMPARED } from '../../insights/comparison';
 import { cachedClient, NotCachedError, type AnswerInfo, type ResponseCache } from '../../jobs/cache';
 import { companyKey, companyName } from '../../jobs/company-catalog';
 import type { HttpClient } from '../../jobs/http';
@@ -196,7 +197,12 @@ export class SearchActions {
     // Saved jobs stay visible in "Saved" even when a new search no longer returns them.
     const ids = new Set(jobs.map((job) => job.id));
     const all = [...jobs, ...Object.values(saved).filter((job) => !ids.has(job.id))];
-    this.context.store.update({ results: this.scorer.scoreAll(all, profile) });
+    const known = new Set(all.map((job) => job.id));
+    const { compared } = this.context.store.get();
+    this.context.store.update({
+      results: this.scorer.scoreAll(all, profile),
+      ...(compared.every((id) => known.has(id)) ? {} : { compared: compared.filter((id) => known.has(id)) }),
+    });
   }
 
   setSources(sources: readonly BoardId[]): void {
@@ -286,6 +292,21 @@ export class SearchActions {
   setDismissed(jobId: string, on: boolean): void {
     const rest = this.context.store.get().dismissed.filter((id) => id !== jobId);
     keep(this.context, 'dismissed', on ? [...rest, jobId] : rest);
+  }
+
+  /** Puts a job into the comparison, or takes it out. */
+  setCompared(jobId: string, on: boolean): void {
+    const { store } = this.context;
+    const rest = store.get().compared.filter((id) => id !== jobId);
+    if (on && rest.length >= MAX_COMPARED) {
+      this.context.fail(`You can compare ${MAX_COMPARED} jobs at a time. Take one out first.`);
+      return;
+    }
+    store.update({ compared: on ? [...rest, jobId] : rest });
+  }
+
+  clearCompared(): void {
+    this.context.store.update({ compared: [] });
   }
 
   /** Forgets the kept answers of the boards. */

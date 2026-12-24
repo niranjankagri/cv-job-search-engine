@@ -59,6 +59,7 @@ export interface JobActions {
   readonly onResume: () => void;
   readonly onLetter: () => void;
   readonly onDismiss: () => void;
+  readonly onCompare: () => void;
   readonly onStatus: (status: ApplicationStatus) => void;
 }
 
@@ -66,6 +67,7 @@ export interface JobCardOptions {
   readonly result: ScoredJob;
   readonly saved: boolean;
   readonly dismissed: boolean;
+  readonly compared: boolean;
   readonly isNew: boolean;
   readonly applications: Applications;
   readonly compact: boolean;
@@ -227,7 +229,7 @@ export function statusSelect(
 }
 
 export function jobCard(options: JobCardOptions): HTMLElement {
-  const { result, saved, dismissed, applications, compact, showLogo, now, open, actions, help } = options;
+  const { result, saved, dismissed, compared, applications, compact, showLogo, now, open, actions, help } = options;
   const { job } = result;
   const application = applications[job.id];
   const facts = [
@@ -345,6 +347,10 @@ export function jobCard(options: JobCardOptions): HTMLElement {
         button(saved ? 'Saved ✓' : 'Save', actions.onSave, { 'aria-pressed': saved ? 'true' : 'false' }),
         button('Create resume', actions.onResume, { 'aria-label': `Create resume for ${job.title}` }),
         button('Cover letter', actions.onLetter, { 'aria-label': `Write cover letter for ${job.title}` }),
+        button(compared ? 'Comparing ✓' : 'Compare', actions.onCompare, {
+          'aria-pressed': compared ? 'true' : 'false',
+          'aria-label': `Compare ${job.title} at ${job.company}`,
+        }),
         statusSelect(`status-${job.id}`, job.title, application, actions.onStatus),
         button(dismissed ? 'Bring back' : 'Not interested', actions.onDismiss, {
           css: 'link',

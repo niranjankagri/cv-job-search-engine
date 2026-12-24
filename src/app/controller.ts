@@ -70,6 +70,7 @@ export function initialState(storage: AppStorage): AppState {
     presets: storage.load('presets'),
     saved: storage.load('saved'),
     dismissed: storage.load('dismissed'),
+    compared: [],
     applications: storage.load('applications'),
     settings: storage.load('settings'),
     documents: [],
@@ -180,6 +181,7 @@ export class Controller {
       results: [],
       jobs: [],
       outcomes: [],
+      compared: [],
     });
     this.data.keepCv(CURRENT_CV, 'Current CV', text);
     if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();

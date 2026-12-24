@@ -3,6 +3,7 @@ import { filterResults, type AppState } from '../../app/store';
 import { JOB_DATASETS } from '../../insights/datasets';
 import type { HiddenBy } from '../../app/filters';
 import { countryByCode } from '../../knowledge/places';
+import { compareBar } from '../components/compare-dialog';
 import { emptyState, skeletons } from '../components/empty';
 import { filterPanel } from '../components/filter-panel';
 import { button } from '../components/forms';
@@ -40,6 +41,7 @@ export const resultsView: ViewFactory = (context) => {
   const summary = h('p', { class: 'count', role: 'status', 'data-testid': 'result-count' });
   const notes = h('div', {});
   const web = h('div', {});
+  const compare = compareBar(controller);
   const origin = h('div', {});
 
   const element = h(
@@ -55,6 +57,7 @@ export const resultsView: ViewFactory = (context) => {
     notes,
     h('div', { class: 'results', 'data-testid': 'results' }, list.element),
     web,
+    compare.element,
   );
 
   const showTools = (s: AppState) => {
@@ -207,6 +210,7 @@ export const resultsView: ViewFactory = (context) => {
       if (changed(s, before, 'filters')) list.resetLength();
       if (changed(s, before, 'search', 'jobs', 'settings', 'searchedAt', 'profile')) showTools(s);
       if (changed(s, before, 'filters', 'previousFilters')) showOrigin(s);
+      if (changed(s, before, 'compared', 'results')) compare.update(s);
       if (changed(s, before, 'outcomes', 'search')) showBoards(s);
       if (changed(s, before, 'filters', 'presets', 'saved')) panel.update(s);
       if (
@@ -217,6 +221,7 @@ export const resultsView: ViewFactory = (context) => {
           'filters',
           'saved',
           'dismissed',
+          'compared',
           'applications',
           'settings',
           'search',

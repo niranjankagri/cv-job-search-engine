@@ -80,9 +80,10 @@ export class JobList {
     const { controller, now } = this.context;
     const saved = job.id in state.saved;
     const dismissed = state.dismissed.includes(job.id);
+    const compared = state.compared.includes(job.id);
     const isNew = state.fresh.has(job.id);
     const { compactCards: compact, showLogos: showLogo } = state.settings;
-    const key = [state.assistantReady, saved, dismissed, isNew, compact, showLogo].join();
+    const key = [state.assistantReady, saved, dismissed, compared, isNew, compact, showLogo].join();
     const before = this.cards.get(job.id);
     if (
       before &&
@@ -99,6 +100,7 @@ export class JobList {
       result,
       saved,
       dismissed,
+      compared,
       isNew,
       applications: state.applications,
       compact,
@@ -118,6 +120,7 @@ export class JobList {
         onResume: () => controller.createResumeForJob(job),
         onLetter: () => controller.letters.createForJob(job),
         onDismiss: () => controller.search.setDismissed(job.id, !dismissed),
+        onCompare: () => controller.search.setCompared(job.id, !compared),
         onStatus: (status) => controller.tracker.setStatus(job, status),
       },
     });
