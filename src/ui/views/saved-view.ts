@@ -93,7 +93,8 @@ export const savedView: ViewFactory = (context) => {
   return {
     element,
     update: (state, before) => {
-      if (changed(state, before, 'saved', 'results', 'applications', 'settings', 'dismissed', 'compared')) show(state);
+      if (changed(state, before, 'saved', 'results', 'applications', 'settings', 'dismissed', 'compared', 'feedback'))
+        show(state);
       if (changed(state, before, 'compared', 'results')) compare.update(state);
       return true;
     },

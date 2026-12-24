@@ -221,6 +221,7 @@ export const resultsView: ViewFactory = (context) => {
           'filters',
           'saved',
           'dismissed',
+          'feedback',
           'compared',
           'applications',
           'settings',

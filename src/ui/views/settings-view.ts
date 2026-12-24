@@ -1,10 +1,13 @@
 /** Settings: look, how jobs are scored, privacy, and the user's data (backup, restore, delete). */
+import { allSignals } from '../../app/actions/recommendation-actions';
 import type { Theme } from '../../app/settings';
+import { FEEDBACK } from '../../recommend/feedback';
+import { STRENGTHS, type Strength } from '../../recommend/preferences';
 import { DEFAULT_LIMITS, type ScoreLimits } from '../../match/limits';
 import { DEFAULT_WEIGHTS, type Weights } from '../../match/scorer';
 import { confirmDialog } from '../components/dialog';
 import { button, checkbox, selectField } from '../components/forms';
-import { dateText, h } from '../dom';
+import { dateText, h, jobName } from '../dom';
 import { downloadFile } from '../download';
 import { changed, type ViewFactory } from '../view';
 
@@ -36,6 +39,8 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
   const state = controller.store.get();
   const { settings, documents, assistantReady, server, accessCode } = state;
   const set = controller.data.setSettings.bind(controller.data);
+  const signals = settings.learnPreferences ? allSignals(state) : [];
+  const feedback = Object.entries(state.feedback);
   const total = Object.values(settings.weights).reduce((sum, weight) => sum + weight, 0) || 1;
 
   const slider = (id: string, label: string, value: number, note: string, onChange: (value: number) => void) =>
@@ -132,6 +137,86 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       ),
       ...(Object.keys(DEFAULT_LIMITS) as (keyof ScoreLimits)[]).map(limit),
       button('Back to the usual limits', () => set({ limits: DEFAULT_LIMITS })),
+    ),
+    section(
+      'recommendations-heading',
+      'Personal recommendations',
+      h(
+        'p',
+        { class: 'hint' },
+        'Jobs you save, dismiss, apply to or comment on can change the order of your results. It is worked out in this browser. Scores stay as they are, no job is hidden by it, and a job you cannot take is never moved up.',
+      ),
+      checkbox('learn', 'Learn from my choices', settings.learnPreferences, (learnPreferences) =>
+        set({ learnPreferences }),
+      ),
+      settings.learnPreferences
+        ? selectField(
+            'strength',
+            'How much it may change the order',
+            [
+              ['light', `A little (${STRENGTHS.light} points)`],
+              ['normal', `Clearly (${STRENGTHS.normal} points)`],
+              ['strong', `Strongly (${STRENGTHS.strong} points)`],
+            ],
+            settings.preferenceStrength,
+            (strength) => set({ preferenceStrength: strength as Strength }),
+          )
+        : null,
+      settings.learnPreferences
+        ? signals.length
+          ? h(
+              'ul',
+              { class: 'plain-list signals', 'data-testid': 'signals' },
+              signals.map((signal) =>
+                h(
+                  'li',
+                  {},
+                  checkbox(
+                    `signal-${signal.id}`,
+                    [
+                      h('strong', {}, `${signal.label}: ${signal.weight > 0 ? 'higher' : 'lower'} `),
+                      h('span', { class: 'hint' }, `(${signal.because})`),
+                    ],
+                    !state.mutedSignals.includes(signal.id),
+                    (on) => controller.recommendations.setMuted(signal.id, !on),
+                  ),
+                ),
+              ),
+            )
+          : h('p', { class: 'hint' }, 'Nothing learned yet. Save jobs, or use "More" on a job to say what suits you.')
+        : null,
+      feedback.length
+        ? h(
+            'details',
+            { 'data-testid': 'feedback' },
+            h('summary', {}, `Your feedback (${feedback.length})`),
+            h(
+              'ul',
+              { class: 'plain-list' },
+              feedback.map(([id, { kind, facts }]) =>
+                h(
+                  'li',
+                  {},
+                  `${FEEDBACK[kind]}: ${jobName(facts.title, facts.company)} `,
+                  button('Take back', () => controller.recommendations.withdraw(id), {
+                    css: 'link',
+                    'aria-label': `Take back feedback on ${facts.title}`,
+                  }),
+                ),
+              ),
+            ),
+          )
+        : null,
+      feedback.length || state.mutedSignals.length
+        ? button('Forget what was learned', () =>
+            confirmDialog(
+              'Forget your feedback?',
+              'Your feedback on jobs is removed. Saved jobs and applications are kept.',
+              'Forget it',
+              () => controller.recommendations.reset(),
+            ),
+          )
+        : null,
     ),
     section(
       'privacy-heading',
@@ -299,6 +384,17 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
   );
   return {
     element,
-    update: (next, before) => !changed(next, before, 'settings', 'documents', 'assistantReady', 'server', 'accessCode'),
+    update: (next, before) =>
+      !changed(
+        next,
+        before,
+        'settings',
+        'documents',
+        'feedback',
+        'mutedSignals',
+        'assistantReady',
+        'server',
+        'accessCode',
+      ),
   };
 };

@@ -104,7 +104,12 @@ export const selectField = (
   hint?: string,
 ): HTMLElement => field(id, label, select(id, options, value, onChange), hint);
 
-export const checkbox = (id: string, label: Child, checked: boolean, onChange: (value: boolean) => void): HTMLElement =>
+export const checkbox = (
+  id: string,
+  label: Child | Child[],
+  checked: boolean,
+  onChange: (value: boolean) => void,
+): HTMLElement =>
   h(
     'label',
     { class: 'check', for: id },

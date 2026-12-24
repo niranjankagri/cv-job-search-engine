@@ -10,6 +10,8 @@ import { searchPlaces } from '../../jobs/web-search';
 import { createSources, isAvailable } from '../../jobs/source-factory';
 import { COMPANY_PLATFORMS, CompanyBoardSource, parseCompanyBoard } from '../../jobs/sources/company-boards';
 import type { JobSource, SearchQuery } from '../../jobs/sources/source';
+import { personalise, STRENGTHS } from '../../recommend/preferences';
+import { activeSignals } from './recommendation-actions';
 import type { Scorer } from '../../match/scorer';
 import type { BoardId, CompanyBoard, Profile } from '../../model/types';
 import type { JobDatasetId } from '../../insights/datasets';
@@ -198,9 +200,10 @@ export class SearchActions {
     const ids = new Set(jobs.map((job) => job.id));
     const all = [...jobs, ...Object.values(saved).filter((job) => !ids.has(job.id))];
     const known = new Set(all.map((job) => job.id));
-    const { compared } = this.context.store.get();
+    const { compared, settings } = this.context.store.get();
+    const scored = this.scorer.scoreAll(all, profile);
     this.context.store.update({
-      results: this.scorer.scoreAll(all, profile),
+      results: personalise(scored, activeSignals(this.context.store.get()), STRENGTHS[settings.preferenceStrength]),
       ...(compared.every((id) => known.has(id)) ? {} : { compared: compared.filter((id) => known.has(id)) }),
     });
   }

@@ -1,5 +1,6 @@
 /** Choices of the user that are not about the search itself. Every default is the careful one. */
 import { DEFAULT_LIMITS, type ScoreLimits } from '../match/limits';
+import { STRENGTHS, type Strength } from '../recommend/preferences';
 import { DEFAULT_WEIGHTS, type Weights } from '../match/scorer';
 
 export type Theme = 'system' | 'light' | 'dark';
@@ -17,6 +18,9 @@ export interface Settings {
   readonly useAssistant: boolean;
   /** Offer wording from the language model on the app's server. The text in question is then sent there. */
   readonly useServerAssistant: boolean;
+  /** Let saved, dismissed and applied jobs and feedback change the order of the results. Off until switched on. */
+  readonly learnPreferences: boolean;
+  readonly preferenceStrength: Strength;
   readonly weights: Weights;
   /** Highest scores for serious mismatches. */
   readonly limits: ScoreLimits;
@@ -30,6 +34,8 @@ export const DEFAULT_SETTINGS: Settings = {
   compactCards: false,
   useAssistant: false,
   useServerAssistant: false,
+  learnPreferences: false,
+  preferenceStrength: 'normal',
   weights: DEFAULT_WEIGHTS,
   limits: DEFAULT_LIMITS,
 };
@@ -62,7 +68,14 @@ function readWeights(value: unknown): Weights {
 /** Stored or imported settings, each value checked on its own; anything odd falls back to its default. */
 export function readSettings(value: unknown): Settings {
   if (!isObject(value)) return DEFAULT_SETTINGS;
-  type Flag = 'remember' | 'keepDocuments' | 'showLogos' | 'compactCards' | 'useAssistant' | 'useServerAssistant';
+  type Flag =
+    | 'learnPreferences'
+    | 'remember'
+    | 'keepDocuments'
+    | 'showLogos'
+    | 'compactCards'
+    | 'useAssistant'
+    | 'useServerAssistant';
   const flag = (key: Flag) => (typeof value[key] === 'boolean' ? value[key] : DEFAULT_SETTINGS[key]);
   return {
     theme: value.theme === 'light' || value.theme === 'dark' ? value.theme : 'system',
@@ -72,6 +85,11 @@ export function readSettings(value: unknown): Settings {
     compactCards: flag('compactCards'),
     useAssistant: flag('useAssistant'),
     useServerAssistant: flag('useServerAssistant'),
+    learnPreferences: flag('learnPreferences'),
+    preferenceStrength:
+      typeof value.preferenceStrength === 'string' && value.preferenceStrength in STRENGTHS
+        ? (value.preferenceStrength as Strength)
+        : DEFAULT_SETTINGS.preferenceStrength,
     weights: readWeights(value.weights),
     limits: readNumbers(value.limits, DEFAULT_LIMITS),
   };

@@ -9,6 +9,7 @@ import { clearCache, MemoryStore, type KeyValueStore } from '../jobs/cache';
 import { SOURCE_IDS } from '../jobs/source-factory';
 import { COMPANY_PLATFORMS } from '../jobs/sources/company-boards';
 import type { BoardId, CompanyBoard, Job, Profile } from '../model/types';
+import { isFeedback, type Feedback } from '../recommend/feedback';
 import { keyOf, migrate } from '../storage/migrations';
 import { APPLICATION_STATUSES, type Application, type Applications } from '../tracker/application';
 import { DEFAULT_FILTERS, readFilters, type Filters } from './filters';
@@ -143,6 +144,9 @@ const SLOTS = {
     empty: [] as SearchPreset[],
   },
   dismissed: { read: listOf((v): v is string => typeof v === 'string'), empty: [] as string[] },
+  feedback: { read: recordOf(isFeedback), empty: {} as Readonly<Record<string, Feedback>> },
+  /** Learned preferences that the user switched off. */
+  mutedSignals: { read: listOf((v): v is string => typeof v === 'string'), empty: [] as string[] },
   seen: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as SeenJobs },
   /** For the server's language model. Never part of a backup. */
   accessCode: {

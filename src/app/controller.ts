@@ -19,6 +19,7 @@ import { MemoryTable, type Table } from '../storage/indexed-db';
 import type { ActionContext } from './actions/context';
 import { DataActions } from './actions/data-actions';
 import { LetterActions } from './actions/letter-actions';
+import { RecommendationActions } from './actions/recommendation-actions';
 import { RESUME_DRAFT, ResumeActions, targetOf } from './actions/resume-actions';
 import { SearchActions } from './actions/search-actions';
 import { TrackerActions } from './actions/tracker-actions';
@@ -70,6 +71,8 @@ export function initialState(storage: AppStorage): AppState {
     presets: storage.load('presets'),
     saved: storage.load('saved'),
     dismissed: storage.load('dismissed'),
+    feedback: storage.load('feedback'),
+    mutedSignals: storage.load('mutedSignals'),
     compared: [],
     applications: storage.load('applications'),
     settings: storage.load('settings'),
@@ -93,6 +96,7 @@ export class Controller {
   readonly resumes: ResumeActions;
   readonly letters: LetterActions;
   readonly data: DataActions;
+  readonly recommendations: RecommendationActions;
   private readonly documents: DocumentStore;
   private readonly now: () => Date;
 
@@ -132,6 +136,12 @@ export class Controller {
     this.resumes = new ResumeActions(context, (profile) => this.updateProfile(profile));
     this.letters = new LetterActions(context);
     this.data = new DataActions(context, () => this.search.rescore());
+    this.recommendations = new RecommendationActions(
+      context,
+      () => this.search.rescore(),
+      (id, on) => this.search.setDismissed(id, on),
+      (job) => this.tracker.setStatus(job, 'applied'),
+    );
     // Saved jobs are on the page at once, without a new search.
     if (Object.keys(this.store.get().saved).length > 0) this.search.rescore();
   }

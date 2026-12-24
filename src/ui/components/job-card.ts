@@ -9,6 +9,7 @@ import { isAlternative, unitLabel } from '../../match/coverage';
 import { EXPERIENCE_LABEL } from '../../match/indicators';
 import { ELIGIBILITY_LABEL } from '../../match/eligibility';
 import { describeScope } from '../../match/work-location';
+import { FEEDBACK, type FeedbackKind } from '../../recommend/feedback';
 import type { StatementStatus } from '../../match/statements';
 import type { Coverage, Reason, RuleResult, ScoredJob } from '../../model/types';
 import {
@@ -73,6 +74,7 @@ export interface JobActions {
   readonly onLetter: () => void;
   readonly onDismiss: () => void;
   readonly onCompare: () => void;
+  readonly onFeedback: (kind: FeedbackKind) => void;
   readonly onStatus: (status: ApplicationStatus) => void;
 }
 
@@ -82,6 +84,7 @@ export interface JobCardOptions {
   readonly dismissed: boolean;
   readonly compared: boolean;
   readonly isNew: boolean;
+  readonly feedback?: FeedbackKind | undefined;
   readonly applications: Applications;
   readonly compact: boolean;
   readonly showLogo: boolean;
@@ -333,6 +336,14 @@ export function jobCard(options: JobCardOptions): HTMLElement {
             ),
           )
         : null,
+      result.preference
+        ? h(
+            'p',
+            { class: 'preference', 'data-testid': 'preference' },
+            h('strong', {}, `Ranked ${result.preference.points > 0 ? 'higher' : 'lower'} by your choices: `),
+            result.preference.reasons.slice(0, 2).join('; '),
+          )
+        : null,
       compact ? null : skills(result),
       h(
         'div',
@@ -391,6 +402,13 @@ export function jobCard(options: JobCardOptions): HTMLElement {
           button(dismissed ? 'Bring back' : 'Not interested', actions.onDismiss, {
             'aria-label': dismissed ? `Bring back ${job.title}` : `Not interested in ${job.title}`,
           }),
+          ...(Object.entries(FEEDBACK) as [FeedbackKind, string][]).map(([kind, label], i) =>
+            button(label, () => actions.onFeedback(kind), {
+              css: i === 0 ? 'first-feedback' : 'feedback',
+              'aria-pressed': options.feedback === kind ? 'true' : 'false',
+              'data-feedback': kind,
+            }),
+          ),
         ]),
       ),
     ),

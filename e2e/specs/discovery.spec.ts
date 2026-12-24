@@ -233,3 +233,32 @@ test.describe('filters', () => {
     await expect(results.jobTitled('QA Engineer (m/f/d)').badges).toContainText(['Verification required', 'On-site']);
   });
 });
+
+test('feedback ranks by the own choices once that is switched on, and can be forgotten @mobile', async ({
+  cv,
+  profile,
+  results,
+  settings,
+  app,
+  page,
+}) => {
+  await cv.useSample('software-tester');
+  await profile.findJobs();
+  await results.searchFinished();
+  const card = results.jobTitled('Senior QA Automation Engineer');
+  const score = await card.score.textContent();
+  await card.choose(/^Relevant job$/);
+  await expect(app.status).toContainText('Noted: relevant job');
+
+  await settings.open();
+  await settings.root.getByLabel('Learn from my choices').check();
+  await expect(page.getByTestId('signals')).toContainText('you called relevant 1');
+  await app.open('Discover Jobs');
+  await expect(card.root.getByTestId('preference')).toContainText('Ranked higher by your choices');
+  await expect(card.score).toHaveText(score ?? '');
+
+  await settings.open();
+  await settings.root.getByRole('button', { name: 'Forget what was learned' }).click();
+  await app.confirm('Forget it');
+  await expect(settings.root).toContainText('Nothing learned yet');
+});

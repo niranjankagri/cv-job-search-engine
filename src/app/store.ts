@@ -8,6 +8,7 @@ import type { SourceOutcome } from '../jobs/search-service';
 import type { LetterOptions } from '../letter/letter';
 import type { BoardId, CompanyBoard, Job, Profile, ScoredJob } from '../model/types';
 import type { JobTarget } from '../resume/requirement';
+import type { Feedback } from '../recommend/feedback';
 import type { Resume } from '../resume/resume';
 import type { TailoredResume } from '../resume/tailor';
 import type { TemplateId } from '../resume/templates';
@@ -104,6 +105,9 @@ export interface AppState {
   readonly presets: readonly SearchPreset[];
   readonly saved: Readonly<Record<string, Job>>;
   readonly dismissed: readonly string[];
+  /** What the user said about jobs, by job id. */
+  readonly feedback: Readonly<Record<string, Feedback>>;
+  readonly mutedSignals: readonly string[];
   /** Jobs to put side by side, for this visit. */
   readonly compared: readonly string[];
   readonly applications: Applications;

@@ -199,4 +199,6 @@ export interface ScoredJob {
   readonly missingPreferred: readonly string[];
   /** What was read from the posting: used by filters, statistics and the match details. */
   readonly features: JobFeatures;
+  /** Moved up or down by what the user prefers, when they switched that on. The score is not changed. */
+  readonly preference?: { readonly points: number; readonly reasons: readonly string[] };
 }

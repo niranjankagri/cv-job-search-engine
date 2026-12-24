@@ -20,9 +20,10 @@ export function actionMenu(label: string, title: string, id: string, items: read
     panel.hidden = !open;
     opener.setAttribute('aria-expanded', String(open));
     // Towards the side that has room.
-    panel.classList.remove('to-start');
+    panel.classList.remove('to-start', 'below');
     if (open && panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8)
       panel.classList.add('to-start');
+    if (open && panel.getBoundingClientRect().top < 8) panel.classList.add('below');
     document[open ? 'addEventListener' : 'removeEventListener']('pointerdown', outside);
   };
   const move = (step: number) => {

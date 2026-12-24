@@ -22,7 +22,9 @@ export class DataActions {
       if (settings.remember) this.storeAll();
     }
     if (settings.keepDocuments !== before.keepDocuments) void documents.setKeeping(settings.keepDocuments);
-    const scoring = settings.weights !== before.weights || settings.limits !== before.limits;
+    const scoring = (['weights', 'limits', 'learnPreferences', 'preferenceStrength'] as const).some(
+      (name) => settings[name] !== before[name],
+    );
     if (scoring && store.get().results.length > 0) this.rescore();
   }
 

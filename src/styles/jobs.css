@@ -502,6 +502,10 @@ span.company-logo {
 .menu-panel.to-start {
   inset-inline: auto 0;
 }
+.menu-panel.below {
+  top: calc(100% + 0.35rem);
+  bottom: auto;
+}
 .menu-panel[hidden] {
   display: none;
 }
@@ -587,4 +591,22 @@ span.company-logo {
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 1rem 1.25rem;
+}
+.menu-panel .first-feedback {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+}
+.menu-panel button[aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
+.preference {
+  margin: 0 0 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border-inline-start: 3px solid var(--brand);
+  background: var(--accent-soft);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.9rem;
+}
+.signals .check {
+  align-items: flex-start;
 }
