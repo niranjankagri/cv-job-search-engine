@@ -53,6 +53,10 @@ describe('open from where the person lives', () => {
     ['Europe', 'check'],
     ['Germany', 'check'],
     ['', 'check'],
+    ['Guatemala', 'ineligible'],
+    ['Panama', 'ineligible'],
+    ['Santo Domingo', 'ineligible'],
+    ['Remote - Armenia', 'ineligible'],
   ])('remote for "%s": %s', (location, status) => {
     expect(at(aJob().remoteFor(location)).status).toBe(status);
   });
