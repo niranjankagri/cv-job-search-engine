@@ -73,6 +73,7 @@ export function initialState(storage: AppStorage): AppState {
     dismissed: storage.load('dismissed'),
     feedback: storage.load('feedback'),
     mutedSignals: storage.load('mutedSignals'),
+    reports: storage.load('reports'),
     compared: [],
     applications: storage.load('applications'),
     settings: storage.load('settings'),
@@ -303,6 +304,13 @@ export class Controller {
       applicationSet: { id, range },
       status: { kind: 'idle', message: '' },
     });
+  }
+
+  /** Remembers that a report was opened, so the dashboard can say when the next one is due. */
+  noteReport(period: string): void {
+    const reports = { ...this.store.get().reports, [period]: this.now().toISOString() };
+    this.deps.storage.save('reports', reports);
+    this.store.update({ reports });
   }
 
   forgetEverything(): void {

@@ -13,6 +13,12 @@ const loadFont: FontLoader = async (file) => {
   return new Uint8Array(await response.arrayBuffer());
 };
 
+export async function downloadPdf(name: string, blocks: readonly TextBlock[], template?: TemplateId): Promise<void> {
+  const { blocksToPdf, PDF_MIME } = await import('../resume/pdf-writer');
+  const bytes = await blocksToPdf(blocks, templateOf(template), name.replace(/\.pdf$/, ''), loadFont);
+  downloadFile(name, PDF_MIME, bytes as BlobPart);
+}
+
 export interface ExportSource {
   blocks: () => readonly TextBlock[];
   text: () => string;
@@ -25,14 +31,7 @@ export function exportButtons({ blocks, text, template, fileName }: ExportSource
   const pdf = async () => {
     problem.textContent = '';
     try {
-      const { blocksToPdf, PDF_MIME } = await import('../resume/pdf-writer');
-      const bytes = await blocksToPdf(
-        blocks(),
-        templateOf(template()),
-        fileName('pdf').replace(/\.pdf$/, ''),
-        loadFont,
-      );
-      downloadFile(fileName('pdf'), PDF_MIME, bytes as BlobPart);
+      await downloadPdf(fileName('pdf'), blocks(), template());
     } catch (error) {
       problem.textContent = error instanceof Error ? error.message : String(error);
     }

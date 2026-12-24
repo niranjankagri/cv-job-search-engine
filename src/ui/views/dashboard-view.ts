@@ -25,11 +25,13 @@ import {
   top,
   type Range,
 } from '../../insights/statistics';
+import { PERIODS, type Period } from '../../insights/report';
 import { reminders } from '../../tracker/application';
 import { assistantBox } from '../components/assistant-box';
 import { barChart, columnChart } from '../components/charts';
 import { emptyState } from '../components/empty';
 import { button, checkbox, selectField } from '../components/forms';
+import { openReport } from '../components/report-dialog';
 import { reminderList } from '../components/reminder-list';
 import { h, mount, timeAgo, type Child } from '../dom';
 import { icon, type IconName } from '../icons';
@@ -173,6 +175,25 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
             : none('No applications sent yet.'),
         ),
       ),
+      h('h3', { class: 'group-title' }, 'Reports'),
+      h(
+        'p',
+        { class: 'hint' },
+        'New matches, applications and skills of the last days, to read, print or keep as CSV or PDF. A report is made when you open it; nothing runs in the background.',
+      ),
+      h(
+        'div',
+        { class: 'actions reports' },
+        (Object.entries(PERIODS) as [Period, (typeof PERIODS)[Period]][]).map(([period, { label, days }]) => {
+          const last = state.reports[period];
+          const due = !!state.searchedAt && (!last || now().getTime() - Date.parse(last) >= days * 86_400_000);
+          return button(
+            [icon('document'), label, due ? h('span', { class: 'badge new' }, 'New') : null],
+            () => openReport(controller, period, now()),
+            { css: 'secondary with-icon', 'data-testid': `report-${period}` },
+          );
+        }),
+      ),
       h('h3', { class: 'group-title' }, 'The jobs you found'),
       results.length === 0
         ? emptyState(
@@ -263,7 +284,9 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
       body,
     ),
     update: (state, before) => {
-      if (changed(state, before, 'results', 'applications', 'saved', 'fresh', 'searchedAt', 'assistantReady')) {
+      if (
+        changed(state, before, 'results', 'applications', 'saved', 'fresh', 'searchedAt', 'assistantReady', 'reports')
+      ) {
         showLead(state);
         show(state);
       }

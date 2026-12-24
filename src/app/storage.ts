@@ -154,6 +154,8 @@ const SLOTS = {
     empty: '' as string,
   },
   interview: { read: recordOf(isNotes), empty: {} as Readonly<Record<string, InterviewNotes>> },
+  /** When each kind of report was last opened, to say when a new one is due. */
+  reports: { read: recordOf((v): v is string => typeof v === 'string'), empty: {} as Readonly<Record<string, string>> },
   /** When the last search ran; undefined before the first one. */
   searchedAt: {
     read: ((v) => (typeof v === 'string' ? v : undefined)) as Reader<string>,

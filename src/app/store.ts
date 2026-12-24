@@ -108,6 +108,8 @@ export interface AppState {
   /** What the user said about jobs, by job id. */
   readonly feedback: Readonly<Record<string, Feedback>>;
   readonly mutedSignals: readonly string[];
+  /** When each kind of report was last opened. */
+  readonly reports: Readonly<Record<string, string>>;
   /** Jobs to put side by side, for this visit. */
   readonly compared: readonly string[];
   readonly applications: Applications;
