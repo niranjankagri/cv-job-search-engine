@@ -6,7 +6,8 @@
  *   one requirement, met by either)
  * - depth: how many of the person's skills does the posting use? (matched / 4, capped at 1), so a posting that
  *   names only one skill, which the person has, does not get full points from coverage alone.
- * What the posting calls a plus weighs a quarter of what it requires, and what it says is not needed weighs nothing.
+ * What a posting requires weighs most, what it only names less than half of that, a plus little, and what it says is
+ * not needed nothing. Whoever lacks several required skills is limited, however many others they have.
  * Core skills count 1, other profile skills 0.75. Soft skills are left out: almost every posting names them.
  * Tools of many professions (Agile, Jira, Office) count little towards depth outside the person's own profession, and a
  * job that shares nothing else is limited.
@@ -14,16 +15,25 @@
  */
 import { isGenericSkill } from '../../knowledge';
 import type { Reason, RuleResult } from '../../model/types';
-import { checkUnits, isAlternative, unitLabel, type UnitResult } from '../coverage';
+import { checkUnits, coverageOf, isAlternative, unitLabel, type UnitResult } from '../coverage';
 import { DEFAULT_LIMITS } from '../limits';
 import { listOf, sameProfession, type RuleContext, type ScoringRule } from './rule';
 
 /** How much a missing skill weighs, by what the posting says about it. */
-const WEIGHT = { mandatory: 1, mentioned: 1, preferred: 0.25, unnecessary: 0 } as const;
+const WEIGHT = { mandatory: 1, mentioned: 0.4, preferred: 0.15, unnecessary: 0 } as const;
 
 /** What a skill of many professions counts outside the person's own. */
 const GENERIC_SHARE = 0.3;
 const ONLY_GENERIC = 'Only general skills in common, none of the profession: score limited';
+
+/** One missing skill can be learned; several of the required ones mean another job. */
+function missingRequired(results: readonly UnitResult[], limit: number): { max: number; reason: string }[] {
+  const { have, total } = coverageOf(results, 'mandatory');
+  const missing = total - have;
+  if (limit >= 100 || missing < 2 || have / total >= 0.75) return [];
+  const max = have / total < 1 / 3 ? Math.max(0, limit - 20) : have / total < 0.6 ? limit : Math.min(100, limit + 10);
+  return [{ max, reason: `${missing} of ${total} required skills are missing: score limited to ${max}` }];
+}
 
 export class SkillRule implements ScoringRule {
   readonly name = 'skills';
@@ -75,8 +85,13 @@ export class SkillRule implements ScoringRule {
     if (required.length) reasons.push({ kind: 'minus', text: `Required, not in your profile: ${listOf(required)}` });
     if (named.length) reasons.push({ kind: 'minus', text: `Not in your profile: ${listOf(named)}` });
     if (plus.length) reasons.push({ kind: 'info', text: `A plus, not in your profile: ${listOf(plus)}` });
-    const cap = allMatched.length > 0 &&
-      allMatched.every(generic) && { max: limits.genericSkills, reason: ONLY_GENERIC };
+    const caps = [
+      ...(allMatched.length > 0 && allMatched.every(generic)
+        ? [{ max: limits.genericSkills, reason: ONLY_GENERIC }]
+        : []),
+      ...missingRequired(results, limits.missingRequired),
+    ];
+    const cap = caps.sort((a, b) => a.max - b.max)[0];
     return { rule: this.name, points, max: this.max, reasons, ...(cap ? { cap } : {}) };
   }
 }

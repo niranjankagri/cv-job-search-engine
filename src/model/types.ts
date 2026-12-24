@@ -8,6 +8,7 @@ import type { Level } from '../knowledge/titles';
 import type { Eligibility } from '../match/eligibility';
 import type { ArrangementKind } from '../match/arrangement';
 import type { EmploymentType } from '../match/employment';
+import type { Indicators } from '../match/indicators';
 import type { UnitResult } from '../match/coverage';
 import type { JobFeatures } from '../match/job-features';
 
@@ -189,6 +190,7 @@ export interface ScoredJob {
   readonly breakdown: readonly RuleResult[];
   /** Can the person take the job? Separate from the score, which says how well it fits. */
   readonly eligibility: Eligibility;
+  readonly indicators: Indicators;
   /** Every requirement and whether it is met. */
   readonly requirements: readonly UnitResult[];
   readonly mandatory: Coverage;

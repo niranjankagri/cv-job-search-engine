@@ -6,6 +6,7 @@
 import { sourceInfo } from '../../jobs/source-factory';
 import { safeUrl } from '../../jobs/valid-job';
 import { isAlternative, unitLabel } from '../../match/coverage';
+import { EXPERIENCE_LABEL } from '../../match/indicators';
 import { ELIGIBILITY_LABEL } from '../../match/eligibility';
 import { describeScope } from '../../match/work-location';
 import type { StatementStatus } from '../../match/statements';
@@ -33,6 +34,7 @@ const ICON: Readonly<Record<Reason['kind'], string>> = { plus: '+', minus: '−'
 const RULE_LABEL: Readonly<Record<string, string>> = {
   skills: 'Skills',
   title: 'Role',
+  duties: 'Responsibilities',
   level: 'Experience and level',
   place: 'Location',
   age: 'Freshness',
@@ -40,6 +42,8 @@ const RULE_LABEL: Readonly<Record<string, string>> = {
   salary: 'Salary',
   language: 'Languages',
 };
+
+const CONFIDENCE_LABEL = { high: 'High', medium: 'Medium', low: 'Low' } as const;
 
 const STATEMENT: Readonly<Record<Exclude<StatementStatus, 'unknown'>, string>> = {
   available: 'offered',
@@ -134,6 +138,8 @@ const percent = ({ have, total }: Coverage): string =>
   total === 0 ? 'none named' : `${have} of ${total} (${Math.round((100 * have) / total)}%)`;
 
 function breakdown(result: ScoredJob): HTMLElement {
+  const { indicators } = result;
+  const { confidence } = indicators;
   const row = (name: string, value: Child, note = ''): HTMLElement =>
     h('tr', {}, h('th', { scope: 'row' }, name), h('td', {}, value), h('td', {}, note));
   const points = (rule: RuleResult): string =>
@@ -159,9 +165,19 @@ function breakdown(result: ScoredJob): HTMLElement {
         'tbody',
         {},
         row('Overall', `${result.score}%`),
+        row('Professional match', `${indicators.professional}%`, 'Skills, role, responsibilities and industry'),
+        row('Required skills covered', percent(result.mandatory)),
+        row('Optional skills covered', percent(result.preferred)),
+        row('Experience', EXPERIENCE_LABEL[indicators.experience]),
+        row('Eligibility', ELIGIBILITY_LABEL[result.eligibility.status]),
+        row(
+          'Data confidence',
+          CONFIDENCE_LABEL[confidence.level],
+          confidence.missing.length
+            ? `The posting does not give ${confidence.missing.join(', ')}`
+            : 'All the key facts',
+        ),
         rated.map((rule) => row(RULE_LABEL[rule.rule] ?? rule.rule, points(rule), rule.reasons[0]?.text)),
-        row('Required skills', percent(result.mandatory)),
-        row('Optional skills', percent(result.preferred)),
       ),
     ),
     h('h4', {}, 'Can you take it?'),

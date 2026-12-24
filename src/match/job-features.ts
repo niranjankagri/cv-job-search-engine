@@ -10,6 +10,7 @@ import { roleFamily, type RoleFamily } from '../knowledge/role-families';
 import { levelOfTitle, type Level } from '../knowledge/titles';
 import type { Job } from '../model/types';
 import { arrangementOf, type Arrangement } from './arrangement';
+import { readDuties } from './duties';
 import { employmentTypes, type EmploymentType } from './employment';
 import { levelOfText, readExperience, type ExperienceDemand } from './experience';
 import { parsePlace, placeOfTitle, type Place } from './place';
@@ -44,6 +45,8 @@ export interface JobFeatures {
   /** The kind of profession, when the posting makes it clear. */
   readonly family?: RoleFamily;
   readonly asksLeadership: boolean;
+  /** What the person will do, from a part of its own in the posting. */
+  readonly duties: readonly string[];
   readonly timeZone?: TimeZoneDemand;
   /** From the title, or else from what the text says about the job. */
   readonly level?: Level;
@@ -168,6 +171,7 @@ export function jobFeatures(job: Job): JobFeatures {
     ...readStatements(job.description),
     employment: employmentTypes(job.jobType, job.title, job.description),
     industries: industriesOf(job.description),
+    duties: readDuties(job.description),
     asksLeadership: mentionsLeadership(job.description),
     ...(salary ? { salary } : {}),
     ...(family ? { family } : {}),

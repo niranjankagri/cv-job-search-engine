@@ -11,6 +11,7 @@ import { changed, type ViewFactory } from '../view';
 const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
   skills: 'Skills',
   title: 'Role',
+  duties: 'Responsibilities',
   level: 'Experience and level',
   place: 'Location',
   age: 'Freshness of the posting',
@@ -21,6 +22,9 @@ const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
 const LIMIT_LABEL: Readonly<Record<keyof ScoreLimits, string>> = {
   unrelated: 'Another profession',
   genericSkills: 'Only general skills in common',
+  missingRequired: 'Several required skills missing',
+  thinPosting: 'A posting that says very little',
+  language: 'A required language you lack',
   careerStart: 'For beginners, and you are experienced',
   overqualified: 'Below your level, or not one you chose',
   underqualified: 'Far above your experience',
@@ -113,7 +117,7 @@ export const settingsView: ViewFactory = ({ controller, now }) => {
       h(
         'p',
         { class: 'hint' },
-        'Something a posting does not mention is left out of its score. A missing required language and an unrelated profession always limit it.',
+        'Something a posting does not mention is left out of its score. The limits below apply after the weights.',
       ),
       ...(Object.keys(DEFAULT_WEIGHTS) as (keyof Weights)[]).map(weight),
       button('Back to the usual weights', () => set({ weights: DEFAULT_WEIGHTS })),

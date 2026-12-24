@@ -48,6 +48,17 @@ function readNumbers<T extends Readonly<Record<string, number>>>(value: unknown,
   ) as Record<keyof T, number>;
 }
 
+/** The usual weights of earlier versions: whoever still has exactly these never chose them. */
+const EARLIER_WEIGHTS = { skills: 45, title: 25, level: 10, place: 10, age: 5, background: 5, salary: 5 };
+
+function readWeights(value: unknown): Weights {
+  const untouched =
+    isObject(value) &&
+    !('duties' in value) &&
+    Object.entries(EARLIER_WEIGHTS).every(([name, weight]) => value[name] === weight);
+  return readNumbers(untouched ? undefined : value, DEFAULT_WEIGHTS);
+}
+
 /** Stored or imported settings, each value checked on its own; anything odd falls back to its default. */
 export function readSettings(value: unknown): Settings {
   if (!isObject(value)) return DEFAULT_SETTINGS;
@@ -61,7 +72,7 @@ export function readSettings(value: unknown): Settings {
     compactCards: flag('compactCards'),
     useAssistant: flag('useAssistant'),
     useServerAssistant: flag('useServerAssistant'),
-    weights: readNumbers(value.weights, DEFAULT_WEIGHTS),
+    weights: readWeights(value.weights),
     limits: readNumbers(value.limits, DEFAULT_LIMITS),
   };
 }
