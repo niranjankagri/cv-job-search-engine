@@ -3,7 +3,7 @@
  * the reasons for them. The scorer adds the rules up; each rule can be tested on its own.
  */
 import { skillMatcher } from '../../knowledge';
-import { roleFamily, type RoleFamily } from '../../knowledge/role-families';
+import { relation, roleFamily, type RoleFamily } from '../../knowledge/role-families';
 import { TermMatcher } from '../../knowledge/term-matcher';
 import type { Job, Profile, RuleResult } from '../../model/types';
 import type { JobFeatures } from '../job-features';
@@ -54,6 +54,10 @@ export function indexProfile(profile: Profile, isKnown: (name: string) => boolea
     customSkills: custom.length > 0 ? new TermMatcher(custom.map((skill) => ({ name: skill.name }))) : null,
   };
 }
+
+/** The job is in one of the person's own professions. */
+export const sameProfession = ({ families }: ProfileIndex, { family }: JobFeatures): boolean =>
+  [...families.values()].some((own) => relation(own, family) === 'same');
 
 /** "Java, Selenium, SQL and 4 more". */
 export function listOf(items: readonly string[], max = 5): string {

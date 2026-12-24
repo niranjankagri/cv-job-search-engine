@@ -6,6 +6,8 @@
 export const DEFAULT_LIMITS = {
   /** Another profession than any of the person's. */
   unrelated: 29,
+  /** Only tools and habits of many professions in common (Agile, Jira, Office), and another kind of role. */
+  genericSkills: 39,
   /** A job for graduates, trainees or beginners, for someone with years of experience. */
   careerStart: 39,
   /** Clearly below the person's level, more experience than the posting's upper limit, or a level they ruled out. */

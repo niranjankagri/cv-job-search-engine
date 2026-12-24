@@ -8,20 +8,28 @@
  *   names only one skill, which the person has, does not get full points from coverage alone.
  * What the posting calls a plus weighs a quarter of what it requires, and what it says is not needed weighs nothing.
  * Core skills count 1, other profile skills 0.75. Soft skills are left out: almost every posting names them.
+ * Tools of many professions (Agile, Jira, Office) count little towards depth outside the person's own profession, and a
+ * job that shares nothing else is limited.
  * Skills the dictionary does not know (from the CV's own skills section) are found in the posting text too.
  */
+import { isGenericSkill } from '../../knowledge';
 import type { Reason, RuleResult } from '../../model/types';
 import { checkUnits, isAlternative, unitLabel, type UnitResult } from '../coverage';
-import { listOf, type RuleContext, type ScoringRule } from './rule';
+import { DEFAULT_LIMITS } from '../limits';
+import { listOf, sameProfession, type RuleContext, type ScoringRule } from './rule';
 
 /** How much a missing skill weighs, by what the posting says about it. */
 const WEIGHT = { mandatory: 1, mentioned: 1, preferred: 0.25, unnecessary: 0 } as const;
+
+/** What a skill of many professions counts outside the person's own. */
+const GENERIC_SHARE = 0.3;
+const ONLY_GENERIC = 'Only general skills in common, none of the profession: score limited';
 
 export class SkillRule implements ScoringRule {
   readonly name = 'skills';
   readonly max = 45;
 
-  evaluate({ features, index }: RuleContext): RuleResult {
+  evaluate({ features, index, limits = DEFAULT_LIMITS }: RuleContext): RuleResult {
     const asked = features.hardSkills.filter((skill) => !index.impliedNames.has(skill.toLowerCase()));
     const matched = asked.filter((skill) => index.skillNames.has(skill.toLowerCase()));
     const custom = index.customSkills?.find(features.text).map((hit) => hit.name) ?? [];
@@ -38,7 +46,9 @@ export class SkillRule implements ScoringRule {
     }
 
     const weight = (skill: string) => (index.coreNames.has(skill.toLowerCase()) ? 1 : 0.75);
-    const weighted = allMatched.reduce((sum, skill) => sum + weight(skill), 0);
+    const own = sameProfession(index, features);
+    const generic = (skill: string) => !own && isGenericSkill(skill);
+    const weighted = allMatched.reduce((sum, skill) => sum + weight(skill) * (generic(skill) ? GENERIC_SHARE : 1), 0);
     /** 0-1: the best of the person's skills that this requirement counts. */
     const share = ({ unit, have, instead }: UnitResult): number => {
       const best = [...have.map(weight), ...instead.map(() => 0.75)].sort((a, b) => b - a).slice(0, unit.needed);
@@ -65,6 +75,8 @@ export class SkillRule implements ScoringRule {
     if (required.length) reasons.push({ kind: 'minus', text: `Required, not in your profile: ${listOf(required)}` });
     if (named.length) reasons.push({ kind: 'minus', text: `Not in your profile: ${listOf(named)}` });
     if (plus.length) reasons.push({ kind: 'info', text: `A plus, not in your profile: ${listOf(plus)}` });
-    return { rule: this.name, points, max: this.max, reasons };
+    const cap = allMatched.length > 0 &&
+      allMatched.every(generic) && { max: limits.genericSkills, reason: ONLY_GENERIC };
+    return { rule: this.name, points, max: this.max, reasons, ...(cap ? { cap } : {}) };
   }
 }

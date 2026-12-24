@@ -20,6 +20,7 @@ const WEIGHT_LABEL: Readonly<Record<keyof Weights, string>> = {
 
 const LIMIT_LABEL: Readonly<Record<keyof ScoreLimits, string>> = {
   unrelated: 'Another profession',
+  genericSkills: 'Only general skills in common',
   careerStart: 'For beginners, and you are experienced',
   overqualified: 'Below your level, or not one you chose',
   underqualified: 'Far above your experience',
