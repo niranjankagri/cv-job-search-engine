@@ -34,8 +34,8 @@ describe('cover letter', () => {
   it('names the job, the matching skills and a fitting result, with contact details from the CV', () => {
     const { text } = letter();
     expect(text).toContain('I am writing to apply for the QA Lead position at Example Ltd.');
-    expect(text).toMatch(/I have worked with .*Playwright/);
-    expect(text).toContain('- Built a Playwright and TypeScript framework for 3 web apps');
+    expect(text).toMatch(/Your posting asks for .*Playwright.* been part of my work\./);
+    expect(text).toContain('I built a Playwright and TypeScript framework for 3 web apps');
     expect(text).toContain('alex.morgan@example.com | +91 98765 43210');
     expect(text).toContain('22 December 2026');
   });
@@ -63,7 +63,7 @@ describe('cover letter', () => {
       options: DEFAULT_LETTER_OPTIONS,
       today: TODAY,
     });
-    expect(text).toContain('position at Acme Inc.\n');
+    expect(text).toContain('position at Acme Inc. I have');
     expect(text).not.toContain('..');
   });
 
