@@ -35,10 +35,14 @@ export function barChart(label: string, items: readonly Count[], { total, note }
   );
 }
 
-/** Vertical bars, for steps in a fixed order (weeks, score groups). */
-export function columnChart(label: string, items: readonly Count[]): HTMLElement {
+/** Vertical bars, for steps in a fixed order (weeks, score groups). `axis` says what the steps and the numbers are. */
+export function columnChart(
+  label: string,
+  items: readonly Count[],
+  axis: { steps: string; amount: string },
+): HTMLElement {
   const max = Math.max(1, ...items.map((item) => item.count));
-  return h(
+  const columns = h(
     'ol',
     { class: 'columns', 'aria-label': label },
     items.map((item) => {
@@ -52,5 +56,12 @@ export function columnChart(label: string, items: readonly Count[]): HTMLElement
         item.count ? null : h('span', { class: 'visually-hidden' }, '0'),
       );
     }),
+  );
+  return h(
+    'div',
+    { class: 'column-chart' },
+    h('p', { class: 'axis', 'aria-hidden': 'true' }, axis.amount),
+    columns,
+    h('p', { class: 'axis steps', 'aria-hidden': 'true' }, axis.steps),
   );
 }

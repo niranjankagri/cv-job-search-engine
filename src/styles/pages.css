@@ -26,6 +26,58 @@
   background: var(--accent-soft);
   border-radius: 8px;
 }
+.tile {
+  --tile-ink: var(--brand);
+  --tile-bg: var(--accent-soft);
+  position: relative;
+}
+.tile.is-eligible,
+.tile.is-strong,
+.tile.is-offers {
+  --tile-ink: var(--have-ink);
+  --tile-bg: var(--have-bg);
+}
+.tile.is-check,
+.tile.is-followUps {
+  --tile-ink: var(--note-ink);
+  --tile-bg: var(--note-bg);
+}
+.tile.is-ineligible,
+.tile.is-rejected {
+  --tile-ink: var(--lack-ink);
+  --tile-bg: var(--lack-bg);
+}
+.tile.is-zero {
+  --tile-ink: var(--muted);
+  --tile-bg: var(--soft);
+}
+.tile-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.35rem;
+  border-radius: 9px;
+  background: var(--tile-bg);
+  color: var(--tile-ink);
+}
+.tile.is-zero .tile-value {
+  color: var(--muted);
+}
+.tiles.main {
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+}
+.tiles.main .tile-value {
+  font-size: 2.1rem;
+}
+.axis {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.axis.steps {
+  text-align: center;
+}
 .tile-value {
   font-size: 1.7rem;
   font-weight: 700;

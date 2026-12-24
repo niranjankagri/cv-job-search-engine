@@ -114,7 +114,7 @@ export class Controller {
       now: this.now,
       busy: (message) => this.busy(message),
       fail: (message) => this.fail(message),
-      say: (message) => this.store.update({ status: { kind: 'idle', message } }),
+      say: (message, undo) => this.store.update({ status: { kind: 'idle', message, ...(undo ? { undo } : {}) } }),
       goTo: (step) => this.goTo(step),
     };
     const settings = () => this.store.get().settings;

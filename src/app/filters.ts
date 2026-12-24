@@ -10,6 +10,7 @@ import { countryByCode } from '../knowledge/places';
 import { ARRANGEMENT_LABEL, type ArrangementKind } from '../match/arrangement';
 import { countriesOf } from '../match/eligibility';
 import type { EmploymentType } from '../match/employment';
+import { STRONG_SCORE } from '../match/limits';
 import { placeIncludes } from '../match/place';
 import type { Job, ScoredJob, SourceId } from '../model/types';
 import { sourceInfo } from '../jobs/source-factory';
@@ -186,6 +187,20 @@ export const datasetFilters = (dataset: JobDatasetId, change: Partial<Filters> =
 export const isNarrowed = (filters: Filters): boolean =>
   JSON.stringify({ ...filters, sort: '', savedOnly: false }) !==
   JSON.stringify({ ...DEFAULT_FILTERS, sort: '', savedOnly: false });
+
+/** One press for what is wanted most. Each is a set of ordinary filters, so chips and fields show the same. */
+export const QUICK_FILTERS = {
+  eligible: { label: 'Eligible now', on: { eligibleNow: true }, off: { eligibleNow: false } },
+  recent: { label: 'Last 7 days', on: { posted: '7' }, off: { posted: '' } },
+  strong: {
+    label: 'Strong matches',
+    on: { minScore: STRONG_SCORE },
+    off: { minScore: DEFAULT_FILTERS.minScore },
+  },
+} as const satisfies Readonly<Record<string, { label: string; on: Partial<Filters>; off: Partial<Filters> }>>;
+
+export const isQuickOn = (filters: Filters, id: keyof typeof QUICK_FILTERS): boolean =>
+  Object.entries(QUICK_FILTERS[id].on).every(([name, value]) => filters[name as keyof Filters] === value);
 
 interface FilterRule {
   /** Text of the chip while the filter is active, otherwise undefined. */

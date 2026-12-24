@@ -14,7 +14,6 @@ export class JobCard {
   readonly description: Locator;
   readonly why: Locator;
   readonly badges: Locator;
-  readonly letterButton: Locator;
   readonly status: Locator;
 
   constructor(readonly root: Locator) {
@@ -29,9 +28,22 @@ export class JobCard {
     this.description = root.locator('details[data-part="text"]');
     this.why = root.locator('details[data-part="why"]');
     this.badges = root.locator('.badge');
-    this.letterButton = root.getByRole('button', { name: /^Write cover letter for / });
     this.status = root.getByLabel(/^Application status of /);
     this.viewLink = root.getByRole('link', { name: /^View on / });
+  }
+
+  /** Opens "More" and presses one of its actions. */
+  async choose(action: RegExp): Promise<void> {
+    await this.root.getByRole('button', { name: /^More actions for / }).click();
+    await this.root.getByRole('button', { name: action }).click();
+  }
+
+  async writeLetter(): Promise<void> {
+    await this.choose(/^Write cover letter for /);
+  }
+
+  async dismiss(): Promise<void> {
+    await this.choose(/^Not interested in /);
   }
 
   async scoreValue(): Promise<number> {
@@ -99,10 +111,13 @@ export class ResultsPage {
     await this.root.getByLabel('Sort').selectOption({ label });
   }
 
-  /** Opens "More filters" when needed and returns the field with this label. */
+  async closeFilters(): Promise<void> {
+    await this.page.getByTestId('close-filters').click();
+  }
+
+  /** Opens the drawer with all filters when needed and returns the field with this label. */
   async filter(label: string): Promise<Locator> {
-    if (!(await this.moreFilters.evaluate((d) => (d as HTMLDetailsElement).open)))
-      await this.moreFilters.locator('summary').click();
+    if (!(await this.moreFilters.isVisible())) await this.page.getByTestId('open-filters').click();
     return this.moreFilters.getByLabel(label, { exact: true });
   }
 

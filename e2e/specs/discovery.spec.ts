@@ -103,6 +103,7 @@ test.describe('filters', () => {
     const all = await results.jobs.count();
     await (await results.filter('Hybrid')).check();
     await (await results.filter('Country')).selectOption({ label: 'Germany' });
+    await results.closeFilters();
     await expect(results.chips).toContainText(['Germany', 'Hybrid']);
     expect(await results.jobs.count()).toBeLessThan(all);
 
@@ -131,11 +132,65 @@ test.describe('filters', () => {
     await cv.useSample('software-tester');
     await profile.findJobs();
     const title = 'Senior QA Automation Engineer';
-    await results.root.getByRole('button', { name: `Not interested in ${title}` }).click();
+    await results.jobTitled(title).dismiss();
     await expect(results.jobTitled(title).root).toHaveCount(0);
     await expect(results.count).toContainText('1 dismissed or rejected');
     await (await results.filter('Hide jobs I am not interested in')).uncheck();
+    await results.closeFilters();
     await expect(results.jobTitled(title).root).toBeVisible();
+  });
+
+  test('hiding a job can be taken back at once', async ({ cv, profile, results, page }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const title = (await results.titles())[0]!;
+    await results.job(0).dismiss();
+    await expect(results.jobTitled(title).root).toHaveCount(0);
+    await page.getByTestId('undo').click();
+    await expect(results.jobTitled(title).root).toBeVisible();
+  });
+
+  test('quick filters, and a drawer that says how many jobs are left @mobile', async ({
+    cv,
+    profile,
+    results,
+    page,
+  }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const quick = page.getByTestId('quick-strong');
+    await quick.click();
+    await expect(quick).toHaveAttribute('aria-pressed', 'true');
+    const strong = await results.jobs.count();
+    for (const verdict of await results.jobs.locator('.verdict').allTextContents())
+      expect(verdict).toBe('Strong match');
+
+    await (await results.filter('Company contains')).fill('nobody');
+    await expect(page.getByTestId('close-filters')).toHaveText('Show 0 jobs');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('open-filters')).toBeFocused();
+    await expect(results.chips.first()).toContainText(`hides ${strong}`);
+    await page.getByTestId('clear-filters').click();
+    await expect(quick).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('the list of further actions works with the keyboard', async ({ cv, profile, results, page }) => {
+    await cv.useSample('software-tester');
+    await profile.findJobs();
+    await results.searchFinished();
+    const card = results.job(0).root;
+    const more = card.getByRole('button', { name: /^More actions for / });
+    await more.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(card.getByRole('button', { name: /^Write cover letter for / })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(card.getByRole('button', { name: /^Not interested in / })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('opened descriptions stay open while something else on the card changes', async ({

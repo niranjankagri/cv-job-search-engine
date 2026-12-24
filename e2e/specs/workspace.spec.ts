@@ -75,7 +75,8 @@ test.describe('pages', () => {
       await results.job(0).status.selectOption({ label: 'Applied' });
       await results.filter('Country');
       await check('filters');
-      await results.job(0).letterButton.click();
+      await results.closeFilters();
+      await results.job(0).writeLetter();
       await check('letter');
       for (const name of [
         'Dashboard',
@@ -101,6 +102,7 @@ test.describe('pages', () => {
     await results.job(0).why.locator('summary').click();
     await results.job(0).status.selectOption({ label: 'Interview scheduled' });
     await results.filter('Country');
+    await results.closeFilters();
     // Wide letters too: the system font of Linux is wider than the one of Windows, so a problem shows on both.
     await page.evaluate(() => {
       document.documentElement.style.setProperty('font-size', '133%');

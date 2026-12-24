@@ -273,6 +273,7 @@ export class SearchActions {
     if (!name.trim()) return;
     const others = presets.filter((p) => p.name.toLowerCase() !== name.trim().toLowerCase());
     keep(this.context, 'presets', [...others, { id: newId(this.context.now()), name: name.trim(), filters }]);
+    this.context.say(`Saved as "${name.trim()}". You find it below the filters.`);
   }
 
   usePreset(id: string): void {
@@ -292,6 +293,9 @@ export class SearchActions {
   setDismissed(jobId: string, on: boolean): void {
     const rest = this.context.store.get().dismissed.filter((id) => id !== jobId);
     keep(this.context, 'dismissed', on ? [...rest, jobId] : rest);
+    const job = this.context.store.get().results.find((r) => r.job.id === jobId)?.job;
+    if (job && on) this.context.say(`"${job.title}" is hidden.`, () => this.setDismissed(jobId, false));
+    if (job && !on) this.context.say(`"${job.title}" is back in the list.`);
   }
 
   /** Puts a job into the comparison, or takes it out. */

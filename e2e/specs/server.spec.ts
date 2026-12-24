@@ -82,7 +82,7 @@ test.describe('with the server', () => {
     await page.locator('[data-sample="software-tester"]').click();
     await profile.findJobs();
     await results.searchFinished();
-    await results.job(0).letterButton.click();
+    await results.job(0).writeLetter();
     await expect(documents.letter.getByRole('button', { name: 'Improve the wording' })).toHaveCount(0);
 
     await settings.open();

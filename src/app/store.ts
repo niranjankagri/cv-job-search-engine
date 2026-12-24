@@ -15,7 +15,7 @@ import type { Applications } from '../tracker/application';
 import type { StoredDocument } from './documents';
 import type { ApplicationDatasetId } from '../insights/datasets';
 import type { Range } from '../insights/statistics';
-import { hiddenCheck, sortResults, type FilterContext, type Filters, type HiddenBy } from './filters';
+import { activeFilters, hiddenCheck, sortResults, type FilterContext, type Filters, type HiddenBy } from './filters';
 import type { Settings } from './settings';
 import type { InterviewNotes, NamedProfile, SearchPreset, SeenJobs } from './storage';
 
@@ -69,6 +69,8 @@ export interface InterviewFor {
 export interface Status {
   readonly kind: 'idle' | 'busy' | 'error';
   readonly message: string;
+  /** Takes back what the message is about. */
+  readonly undo?: () => void;
 }
 
 /** A search that is still running. */
@@ -193,6 +195,18 @@ export function filterResults(state: AppState, now = new Date()): { visible: Sco
     visible: sortResults(shown, state.filters.sort),
     counts: { total: state.results.length, shown: shown.length, hidden },
   };
+}
+
+/** For each active filter: how many more jobs there would be without it. */
+export function filterImpact(state: AppState, now = new Date()): Readonly<Record<string, number>> {
+  const count = (filters: Filters): number => {
+    const check = hiddenCheck(contextOf({ ...state, filters }, now));
+    return state.results.reduce((sum, result) => sum + (check(result) ? 0 : 1), 0);
+  };
+  const active = activeFilters(state.filters);
+  if (active.length === 0) return {};
+  const shown = count(state.filters);
+  return Object.fromEntries(active.map(({ id, clear }) => [id, count({ ...state.filters, ...clear }) - shown]));
 }
 
 /** shown + all hidden = total. */

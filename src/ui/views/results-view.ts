@@ -34,7 +34,7 @@ export const resultsView: ViewFactory = (context) => {
   const { controller, now } = context;
   const state = controller.store.get();
   const list = new JobList(context);
-  const panel = filterPanel(controller);
+  const panel = filterPanel(controller, now);
   const lead = h('p', { class: 'lead profile-summary' });
   const tools = h('div', { class: 'actions search-tools' });
   const boards = h('div', {});
@@ -212,7 +212,7 @@ export const resultsView: ViewFactory = (context) => {
       if (changed(s, before, 'filters', 'previousFilters')) showOrigin(s);
       if (changed(s, before, 'compared', 'results')) compare.update(s);
       if (changed(s, before, 'outcomes', 'search')) showBoards(s);
-      if (changed(s, before, 'filters', 'presets', 'saved')) panel.update(s);
+      if (changed(s, before, 'filters', 'presets', 'saved', 'results', 'dismissed', 'applications')) panel.update(s);
       if (
         changed(
           s,

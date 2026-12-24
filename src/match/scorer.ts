@@ -25,7 +25,7 @@ import { judgeEligibility } from './eligibility';
 import { jobFeatures } from './job-features';
 import { jobConfidence } from './confidence';
 import { professionalMatch, type ExperienceFit } from './indicators';
-import { DEFAULT_LIMITS, type ScoreLimits } from './limits';
+import { DEFAULT_LIMITS, STRONG_SCORE, type ScoreLimits } from './limits';
 import { BackgroundRule } from './rules/background-rule';
 import { DutiesRule } from './rules/duties-rule';
 import { ExcludeRule } from './rules/exclude-rule';
@@ -71,7 +71,7 @@ export const GATED_MAX = 15;
 export const LANGUAGE_CAP = DEFAULT_LIMITS.language;
 
 export function verdictOf(score: number): Verdict {
-  return score >= 70 ? 'strong' : score >= 50 ? 'good' : score >= 30 ? 'partial' : 'weak';
+  return score >= STRONG_SCORE ? 'strong' : score >= 50 ? 'good' : score >= 30 ? 'partial' : 'weak';
 }
 
 /** Reasons in reading order: problems first (they decide whether to apply), then pluses, minuses, notes. */

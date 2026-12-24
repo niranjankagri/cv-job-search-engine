@@ -28,6 +28,10 @@
   .score .number {
     font-size: 1.15rem;
   }
+  .standing {
+    flex-flow: row wrap;
+    justify-content: space-between;
+  }
   .toolbar input[type='search'] {
     width: 100%;
   }

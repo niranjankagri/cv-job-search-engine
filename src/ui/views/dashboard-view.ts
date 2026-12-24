@@ -32,12 +32,30 @@ import { emptyState } from '../components/empty';
 import { button, checkbox, selectField } from '../components/forms';
 import { reminderList } from '../components/reminder-list';
 import { h, mount, timeAgo, type Child } from '../dom';
+import { icon, type IconName } from '../icons';
 import { changed, type ViewFactory } from '../view';
 
 const card = (title: string, content: Child, note = ''): HTMLElement =>
   h('section', { class: 'chart-card' }, h('h3', {}, title), note ? h('p', { class: 'hint' }, note) : null, content);
 
 const none = (text: string): HTMLElement => h('p', { class: 'hint' }, text);
+
+const TILE_ICON: Readonly<Record<JobDatasetId | ApplicationDatasetId | 'saved', IconName>> = {
+  discovered: 'results',
+  eligible: 'check',
+  strong: 'star',
+  fresh: 'clock',
+  saved: 'saved',
+  relocation: 'move',
+  sponsorship: 'document',
+  check: 'question',
+  ineligible: 'ban',
+  sent: 'send',
+  interviews: 'interview',
+  offers: 'trophy',
+  rejected: 'cross',
+  followUps: 'clock',
+};
 
 const PRIORITY = { high: 'learn first', medium: 'worth learning', low: 'rarely asked' } as const;
 
@@ -62,17 +80,23 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
     const gaps = skillGaps(results).slice(0, 8);
     const sources = [...new Set(state.results.map((r) => r.job.source))];
 
-    const tile = (label: string, value: number, go: () => void, id: string, css = '') =>
+    const tile = (key: keyof typeof TILE_ICON, label: string, value: number, go: () => void, id: string = key) =>
       h(
         'button',
-        { type: 'button', class: `tile ${css}`, 'data-testid': `tile-${id}`, onclick: go },
+        {
+          type: 'button',
+          class: `tile is-${key}${value === 0 ? ' is-zero' : ''}`,
+          'data-testid': `tile-${id}`,
+          onclick: go,
+        },
+        h('span', { class: 'tile-icon', 'aria-hidden': 'true' }, icon(TILE_ICON[key])),
         h('span', { class: 'tile-value' }, value),
         h('span', { class: 'tile-label' }, label),
       );
     const jobTile = (id: JobDatasetId) =>
-      tile(JOB_DATASETS[id].label, numbers[id], () => controller.search.openDataset(id, selection), id, id);
+      tile(id, JOB_DATASETS[id].label, numbers[id], () => controller.search.openDataset(id, selection));
     const applicationTile = (id: ApplicationDatasetId, testId: string = id) =>
-      tile(APPLICATION_DATASETS[id].label, numbers[id], () => controller.openApplications(id, range), testId);
+      tile(id, APPLICATION_DATASETS[id].label, numbers[id], () => controller.openApplications(id, range), testId);
 
     mount(
       body,
@@ -103,12 +127,12 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
       ),
       h(
         'div',
-        { class: 'tiles' },
+        { class: 'tiles main' },
         jobTile('discovered'),
         jobTile('eligible'),
         jobTile('strong'),
         jobTile('fresh'),
-        tile('Saved', numbers.saved, () => controller.goTo('saved'), 'saved'),
+        tile('saved', 'Saved', numbers.saved, () => controller.goTo('saved')),
       ),
       h('h3', { class: 'group-title' }, 'Can you take the others?'),
       h(
@@ -142,9 +166,11 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
         card(
           'Applications per week',
           sent
-            ? columnChart('Applications per week', applicationTrend(applications, now()))
+            ? columnChart('Applications per week', applicationTrend(applications, now()), {
+                steps: 'Week starting on Monday',
+                amount: 'Applications sent',
+              })
             : none('No applications sent yet.'),
-          sent ? 'Weeks by their Monday.' : '',
         ),
       ),
       h('h3', { class: 'group-title' }, 'The jobs you found'),
@@ -167,7 +193,10 @@ export const dashboardView: ViewFactory = ({ controller, now }) => {
         : h(
             'div',
             { class: 'charts' },
-            card('Scores', columnChart('Jobs by score', scoreDistribution(results)), 'Number of jobs per score group.'),
+            card(
+              'Scores',
+              columnChart('Jobs by score', scoreDistribution(results), { steps: 'Score out of 100', amount: 'Jobs' }),
+            ),
             card(
               'Way of working',
               barChart('Jobs by way of working', byArrangement(results), { total: results.length }),

@@ -1,10 +1,20 @@
 /**
- * The filters above the results: the ones used most in a bar that stays in view, all others behind "More filters",
+ * The filters above the results: the ones used most in a bar that stays in view, all others in a drawer,
  * the active ones as chips that can be removed one by one, and saved searches.
  */
 import type { Controller } from '../../app/controller';
-import { activeFilters, POSTED, SORTS, type Filters, type Posted, type Sort } from '../../app/filters';
-import type { AppState } from '../../app/store';
+import {
+  activeFilters,
+  isNarrowed,
+  isQuickOn,
+  POSTED,
+  QUICK_FILTERS,
+  SORTS,
+  type Filters,
+  type Posted,
+  type Sort,
+} from '../../app/filters';
+import { countResults, filterImpact, type AppState } from '../../app/store';
 import { INDUSTRIES } from '../../knowledge/industries';
 import { COUNTRIES } from '../../knowledge/places';
 import { LANGUAGES } from '../../knowledge/languages';
@@ -14,6 +24,7 @@ import { EMPLOYMENT_TYPES } from '../../match/employment';
 import { sourceInfo } from '../../jobs/source-factory';
 import { APPLICATION_STATUSES, STATUS_LABEL, type ApplicationStatus } from '../../tracker/application';
 import { h, mount } from '../dom';
+import { icon } from '../icons';
 import { promptDialog } from './dialog';
 import {
   afterPause,
@@ -219,7 +230,7 @@ export interface FilterPanel {
   update(state: AppState): void;
 }
 
-export function filterPanel(controller: Controller): FilterPanel {
+export function filterPanel(controller: Controller, now: () => Date): FilterPanel {
   const state = controller.store.get();
   const f = state.filters;
   const set = (change: Partial<Filters>) => controller.setFilters(change);
@@ -230,15 +241,53 @@ export function filterPanel(controller: Controller): FilterPanel {
   const presets = h('div', { class: 'presets' });
   const grid = h('div', {});
   const count = h('span', {});
-  const more = h(
-    'details',
-    { class: 'more-filters', 'data-testid': 'more-filters' },
-    h('summary', {}, 'More filters', count),
+  const showJobs = button('', () => drawer.close(), { css: 'primary', 'data-testid': 'close-filters' });
+  // The browser's own dialog: keeps the focus inside, closes with Escape and gives the focus back.
+  const drawer = h(
+    'dialog',
+    { class: 'dialog drawer', 'aria-labelledby': 'drawer-title', 'data-testid': 'more-filters' },
+    h(
+      'div',
+      { class: 'drawer-head' },
+      h('h2', { id: 'drawer-title' }, 'All filters'),
+      button('×', () => drawer.close(), { css: 'icon-button', 'aria-label': 'Close filters' }),
+    ),
     grid,
+    h(
+      'div',
+      { class: 'drawer-foot' },
+      showJobs,
+      button('Reset filters', () => {
+        controller.search.clearFilters();
+        fillGrid();
+      }),
+    ),
   );
-  // Built on the first opening; country and language lists are long.
-  more.addEventListener('toggle', () => {
-    if (more.open && !grid.firstChild) mount(grid, moreFilters(controller, controller.store.get()));
+  // A click beside the drawer closes it.
+  drawer.addEventListener('click', (event) => {
+    if (event.target === drawer) drawer.close();
+  });
+  drawer.addEventListener('close', () => mount(grid));
+  /** Built when it is opened: country and language lists are long, and the fields then show what is active now. */
+  const fillGrid = (focus?: string) => {
+    mount(grid, moreFilters(controller, controller.store.get()));
+    if (focus) document.getElementById(focus)?.focus();
+  };
+  const more = button(
+    [icon('filter'), 'All filters', count],
+    () => {
+      fillGrid();
+      drawer.showModal();
+    },
+    { css: 'secondary with-icon', 'aria-haspopup': 'dialog', 'data-testid': 'open-filters' },
+  );
+  const quick = Object.entries(QUICK_FILTERS).map(([key, { label, on, off }]) => {
+    const id = key as keyof typeof QUICK_FILTERS;
+    const element = button(label, () => set(isQuickOn(controller.store.get().filters, id) ? off : on), {
+      css: 'quick',
+      'data-testid': `quick-${id}`,
+    });
+    return { id, element };
   });
   const slider = h('input', {
     id: 'min-score',
@@ -277,8 +326,19 @@ export function filterPanel(controller: Controller): FilterPanel {
       saved,
       h('label', { for: 'sort', class: 'inline-field' }, 'Sort ', sort),
     ),
+    h(
+      'div',
+      { class: 'filter-more-row' },
+      h(
+        'div',
+        { class: 'quick-filters', role: 'group', 'aria-label': 'Quick filters' },
+        quick.map((q) => q.element),
+      ),
+      more,
+      presets,
+    ),
     chips,
-    h('div', { class: 'filter-more-row' }, more, presets),
+    drawer,
   );
 
   let last: AppState | undefined;
@@ -289,10 +349,8 @@ export function filterPanel(controller: Controller): FilterPanel {
   const update = (next: AppState) => {
     const filters = next.filters;
     savedLabel.textContent = `Saved (${Object.keys(next.saved).length})`;
-    if (last && last.filters === filters && last.presets === next.presets) {
-      last = next;
-      return;
-    }
+    const { shown } = countResults(next, now());
+    showJobs.textContent = `Show ${shown} job${shown === 1 ? '' : 's'}`;
     output.textContent = String(filters.minScore);
     slider.value = String(filters.minScore);
     if (document.activeElement !== text) text.value = filters.text;
@@ -301,7 +359,10 @@ export function filterPanel(controller: Controller): FilterPanel {
     check(saved, filters.savedOnly);
     sort.value = filters.sort;
 
+    for (const { id, element: toggle } of quick) toggle.setAttribute('aria-pressed', String(isQuickOn(filters, id)));
+
     const active = activeFilters(filters);
+    const impact = filterImpact(next, now());
     const hidden = active.filter((chip) => !['remoteOnly', 'text'].includes(chip.id)).length;
     count.textContent = hidden ? ` (${hidden})` : '';
     mount(
@@ -310,7 +371,14 @@ export function filterPanel(controller: Controller): FilterPanel {
         h(
           'li',
           { class: 'chip' },
-          h('span', { class: 'chip-text' }, chip.text),
+          h(
+            'span',
+            { class: 'chip-text' },
+            chip.text,
+            impact[chip.id]
+              ? h('span', { class: 'chip-count', title: `Hides ${impact[chip.id]} jobs` }, ` hides ${impact[chip.id]}`)
+              : null,
+          ),
           h(
             'button',
             {
@@ -323,7 +391,7 @@ export function filterPanel(controller: Controller): FilterPanel {
           ),
         ),
       ),
-      active.length > 0
+      active.length > 0 || isNarrowed(filters)
         ? h(
             'li',
             {},
@@ -337,14 +405,10 @@ export function filterPanel(controller: Controller): FilterPanel {
         h(
           'span',
           { class: 'chip', 'data-testid': 'preset' },
-          button(
-            p.name,
-            () => {
-              controller.search.usePreset(p.id);
-              rebuildGrid();
-            },
-            { css: 'chip-text', 'aria-label': `Use saved search ${p.name}` },
-          ),
+          button(p.name, () => controller.search.usePreset(p.id), {
+            css: 'chip-text',
+            'aria-label': `Use saved search ${p.name}`,
+          }),
           button('×', () => controller.search.removePreset(p.id), {
             css: 'chip-remove',
             'aria-label': `Delete saved search ${p.name}`,
@@ -357,22 +421,13 @@ export function filterPanel(controller: Controller): FilterPanel {
         { css: 'link' },
       ),
     );
-    if (last && last.filters.posted !== filters.posted) rebuildGrid('f-posted');
-    // Opened from the dashboard, or brought back: every field may have changed.
-    if (last && (last.filters.dataset !== filters.dataset || last.previousFilters !== next.previousFilters))
-      rebuildGrid();
+    // The two dates appear with "Between dates".
+    if (last && last.filters.posted !== filters.posted && drawer.open) fillGrid('f-posted');
     last = next;
-  };
-  /** The fields show the filters as they were when built: after a change from outside they are made again. */
-  const rebuildGrid = (focus?: string) => {
-    if (!grid.firstChild) return;
-    mount(grid, moreFilters(controller, controller.store.get()));
-    if (focus) document.getElementById(focus)?.focus();
   };
   const clear = (change?: Partial<Filters>) => {
     if (change) set(change);
     else controller.search.clearFilters();
-    rebuildGrid();
     text.focus();
   };
   update(state);

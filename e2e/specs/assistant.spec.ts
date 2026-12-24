@@ -47,7 +47,7 @@ test('the optional language model helps on request, and its inventions are refus
   await job.root.getByRole('button', { name: 'Compare the work with my profile' }).click();
   await expect(job.root).toContainText('Answer to: Compare the profile');
 
-  await job.letterButton.click();
+  await job.writeLetter();
   const before = await documents.letterText.inputValue();
   const improve = documents.letter.getByRole('button', { name: 'Improve the wording' });
   await improve.click();

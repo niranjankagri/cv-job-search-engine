@@ -21,6 +21,7 @@ import {
 } from '../../tracker/application';
 import { dateText, h, timeAgo, type Child } from '../dom';
 import { button, select } from './forms';
+import { actionMenu } from './menu';
 
 const VERDICT: Readonly<Record<ScoredJob['verdict'], string>> = {
   strong: 'Strong match',
@@ -50,6 +51,18 @@ const STATEMENT: Readonly<Record<Exclude<StatementStatus, 'unknown'>, string>> =
   unavailable: 'not offered',
   conflicting: 'unclear, ask',
 };
+
+const DAY = 86_400_000;
+/** How much the age of a posting matters: the first days count most, after a month many are filled. */
+function freshness(postedAt: string | undefined, now: Date): HTMLElement {
+  if (!postedAt) return badge('Date not given');
+  const days = (now.getTime() - Date.parse(postedAt)) / DAY;
+  return badge(
+    `Posted ${timeAgo(postedAt, now)}`,
+    days <= 3 ? 'recent' : days > 30 ? 'old' : '',
+    dateText(postedAt.slice(0, 10)),
+  );
+}
 
 /** Some postings list fifty countries. */
 const shorten = (text: string): string => (text.length > 70 ? `${text.slice(0, 67).trimEnd()}...` : text);
@@ -92,12 +105,11 @@ function logo(url: string | undefined, company: string): HTMLElement {
 const badge = (text: string, css = '', title?: string): HTMLElement =>
   h('span', { class: `badge ${css}`, title }, text);
 
-function badges({ result, isNew, applications }: JobCardOptions): Child[] {
+function badges({ result, isNew, applications, now }: JobCardOptions): Child[] {
   const { eligibility, features } = result;
   const { visa, relocation, arrangement } = features;
-  const topics = eligibility.issues.map((issue) => issue.text).join('\n') || eligibility.basis.text;
   return [
-    badge(ELIGIBILITY_LABEL[eligibility.status], `eligibility ${eligibility.status}`, topics),
+    isNew ? badge('New', 'new') : null,
     badge(shorten(describeScope(eligibility.scope, features)), '', arrangement.evidence),
     visa.status !== 'unknown' ? badge(`Visa ${STATEMENT[visa.status]}`, visa.status, visa.evidence[0]) : null,
     relocation.status !== 'unknown'
@@ -105,9 +117,22 @@ function badges({ result, isNew, applications }: JobCardOptions): Child[] {
       : null,
     // For a job in another country silence matters, so it is said.
     eligibility.abroad && visa.status === 'unknown' ? badge('Visa: not mentioned') : null,
-    isNew ? badge('New', 'new') : null,
+    freshness(result.job.postedAt, now),
     applications[result.job.id] ? badge(STATUS_LABEL[applications[result.job.id]!.status], 'status-badge') : null,
   ];
+}
+
+/** What the job requires and the person has, at a glance. */
+function coverageLine({ mandatory: { have, total } }: ScoredJob): HTMLElement | null {
+  if (total === 0) return null;
+  const bar = h('span', { class: 'bar', 'aria-hidden': 'true' });
+  bar.style.setProperty('--size', `${(100 * have) / total}%`);
+  return h(
+    'p',
+    { class: `required${have === total ? ' full' : have * 2 < total ? ' few' : ''}`, 'data-testid': 'required-skills' },
+    h('strong', {}, `Required skills: ${have} of ${total}`),
+    h('span', { class: 'bar-track' }, bar),
+  );
 }
 
 function skillRow(
@@ -229,15 +254,19 @@ export function statusSelect(
 }
 
 export function jobCard(options: JobCardOptions): HTMLElement {
-  const { result, saved, dismissed, compared, applications, compact, showLogo, now, open, actions, help } = options;
-  const { job } = result;
+  const { result, saved, dismissed, compared, applications, compact, showLogo, open, actions, help } = options;
+  const { job, eligibility } = result;
+  // What stands in the way is always shown; the other reasons are for the detailed card.
+  const warnings = result.reasons.filter((r) => r.kind === 'warning');
+  const reasons = compact
+    ? warnings.slice(0, 2)
+    : [...warnings, ...result.reasons.filter((r) => r.kind !== 'warning').slice(0, 3)];
   const application = applications[job.id];
   const facts = [
     job.company,
     shorten(job.location),
     job.jobType,
     job.salary ?? 'Salary not given',
-    job.postedAt ? timeAgo(job.postedAt, now) : 'Date not given',
     job.expiresAt ? `closes ${dateText(job.expiresAt.slice(0, 10))}` : '',
   ].filter(Boolean);
   const ring = h('span', { class: 'ring' }, h('span', { class: 'number' }, result.score));
@@ -250,15 +279,24 @@ export function jobCard(options: JobCardOptions): HTMLElement {
   return h(
     'article',
     {
-      class: `job ${result.verdict}${result.blocked ? ' blocked' : ''}${compact ? ' compact' : ''}`,
+      class: `job ${result.verdict}${result.blocked ? ' blocked' : ''}${compact ? ' compact' : ''}${options.isNew ? ' is-new' : ''}`,
       'data-testid': 'job',
       'data-job-id': job.id,
     },
     h(
       'div',
-      { class: 'score', role: 'img', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
-      ring,
-      h('span', { class: 'verdict' }, result.blocked ? ELIGIBILITY_LABEL.ineligible : VERDICT[result.verdict]),
+      { class: 'standing' },
+      h(
+        'div',
+        { class: 'score', role: 'img', 'aria-label': `Score ${result.score} of 100, ${VERDICT[result.verdict]}` },
+        ring,
+        h('span', { class: 'verdict' }, VERDICT[result.verdict]),
+      ),
+      badge(
+        ELIGIBILITY_LABEL[eligibility.status],
+        `eligibility ${eligibility.status}`,
+        eligibility.issues.map((issue) => issue.text).join('\n') || eligibility.basis.text,
+      ),
     ),
     h(
       'div',
@@ -285,20 +323,17 @@ export function jobCard(options: JobCardOptions): HTMLElement {
               .join(', ')}.`,
           )
         : null,
-      compact
-        ? null
-        : [
-            h(
-              'ul',
-              { class: 'reasons' },
-              result.reasons
-                .slice(0, 6)
-                .map((r) =>
-                  h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text),
-                ),
+      coverageLine(result),
+      reasons.length
+        ? h(
+            'ul',
+            { class: 'reasons' },
+            reasons.map((r) =>
+              h('li', { class: r.kind }, h('span', { 'aria-hidden': 'true', class: 'icon' }, ICON[r.kind]), r.text),
             ),
-            ...skills(result),
-          ],
+          )
+        : null,
+      compact ? null : skills(result),
       h(
         'div',
         { class: 'job-more' },
@@ -346,16 +381,17 @@ export function jobCard(options: JobCardOptions): HTMLElement {
           : null,
         button(saved ? 'Saved ✓' : 'Save', actions.onSave, { 'aria-pressed': saved ? 'true' : 'false' }),
         button('Create resume', actions.onResume, { 'aria-label': `Create resume for ${job.title}` }),
-        button('Cover letter', actions.onLetter, { 'aria-label': `Write cover letter for ${job.title}` }),
         button(compared ? 'Comparing ✓' : 'Compare', actions.onCompare, {
           'aria-pressed': compared ? 'true' : 'false',
           'aria-label': `Compare ${job.title} at ${job.company}`,
         }),
         statusSelect(`status-${job.id}`, job.title, application, actions.onStatus),
-        button(dismissed ? 'Bring back' : 'Not interested', actions.onDismiss, {
-          css: 'link',
-          'aria-label': dismissed ? `Bring back ${job.title}` : `Not interested in ${job.title}`,
-        }),
+        actionMenu('More', `More actions for ${job.title}`, `more-${job.id}`, [
+          button('Write cover letter', actions.onLetter, { 'aria-label': `Write cover letter for ${job.title}` }),
+          button(dismissed ? 'Bring back' : 'Not interested', actions.onDismiss, {
+            'aria-label': dismissed ? `Bring back ${job.title}` : `Not interested in ${job.title}`,
+          }),
+        ]),
       ),
     ),
   );

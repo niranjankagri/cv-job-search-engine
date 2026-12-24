@@ -1,3 +1,6 @@
+/** From this score on a job is called a strong match. */
+export const STRONG_SCORE = 70;
+
 /**
  * Highest scores for jobs with a serious mismatch. Points alone cannot express these: a graduate job that names all
  * of a senior engineer's tools still collects most of the points. The user can change every limit in the settings;
