@@ -98,7 +98,7 @@ function permissionIssues(features: JobFeatures, profile: Profile, abroad: boole
   }
   // The profile does not know licences, so this is a question and never a refusal.
   if (licence && allowed.length > 0 && !allowed.includes(licence.country)) {
-    const text = `Asks for a professional licence of ${names([licence.country])}`;
+    const text = `Asks for a professional licence (${names([licence.country])})`;
     issues.push({ topic: 'licence', kind: 'check', text, evidence: licence.evidence });
   }
   if (!abroad) return issues;
