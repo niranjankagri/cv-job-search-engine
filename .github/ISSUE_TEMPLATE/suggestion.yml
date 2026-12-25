@@ -1,0 +1,16 @@
+name: Suggestion
+description: A job board, a feature, a country or a field that is missing
+title: 'Suggestion: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would you use it?
+      description: For a job board, please add its address and, if you know it, a link to its public API or feed.

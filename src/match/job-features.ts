@@ -16,7 +16,14 @@ import { levelOfText, readExperience, type ExperienceDemand } from './experience
 import { parsePlace, placeOfTitle, type Place } from './place';
 import { readRequirements, type RequirementUnit, type SkillRequirement } from './requirements';
 import { parseSalary, type Salary } from './salary';
-import { readHiringLimit, readStatements, type HiringLimit, type Statement, type WorkRight } from './statements';
+import {
+  readHiringLimit,
+  readStatements,
+  type HiringLimit,
+  type LicenceDemand,
+  type Statement,
+  type WorkRight,
+} from './statements';
 import { timeZoneDemand, type TimeZoneDemand } from './time-zones';
 
 export interface LanguageDemand {
@@ -39,6 +46,8 @@ export interface JobFeatures {
   readonly visa: Statement;
   readonly relocation: Statement;
   readonly workRight?: WorkRight;
+  /** A professional licence of one country. */
+  readonly licence?: LicenceDemand;
   readonly salary?: Salary;
   readonly employment: readonly EmploymentType[];
   readonly industries: readonly string[];

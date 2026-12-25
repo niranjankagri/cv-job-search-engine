@@ -28,7 +28,16 @@ export const ELIGIBILITY_LABEL: Readonly<Record<EligibilityStatus, string>> = {
 };
 
 export type EligibilityTopic =
-  'place' | 'work-right' | 'visa' | 'relocation' | 'arrangement' | 'language' | 'time-zone' | 'employment' | 'expired';
+  | 'place'
+  | 'work-right'
+  | 'licence'
+  | 'visa'
+  | 'relocation'
+  | 'arrangement'
+  | 'language'
+  | 'time-zone'
+  | 'employment'
+  | 'expired';
 
 export interface EligibilityIssue {
   readonly topic: EligibilityTopic;
@@ -65,7 +74,7 @@ const names = (codes: Iterable<string>): string =>
 function permissionIssues(features: JobFeatures, profile: Profile, abroad: boolean, there: string): EligibilityIssue[] {
   const { preference, countryCode } = profile;
   const allowed = [countryCode, ...(preference.authorizedCountries ?? [])].filter((c): c is string => !!c);
-  const { workRight, visa, relocation } = features;
+  const { workRight, licence, visa, relocation } = features;
   const issues: EligibilityIssue[] = [];
 
   if (workRight && allowed.length > 0) {
@@ -86,6 +95,11 @@ function permissionIssues(features: JobFeatures, profile: Profile, abroad: boole
         evidence: workRight.evidence,
       });
     }
+  }
+  // The profile does not know licences, so this is a question and never a refusal.
+  if (licence && allowed.length > 0 && !allowed.includes(licence.country)) {
+    const text = `Asks for a professional licence (${names([licence.country])})`;
+    issues.push({ topic: 'licence', kind: 'check', text, evidence: licence.evidence });
   }
   if (!abroad) return issues;
 
