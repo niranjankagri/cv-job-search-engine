@@ -164,6 +164,12 @@ describe('an automation engineer in India (search of 25 Dec 2026)', () => {
     expect([...parsePlace(code).countries]).not.toContain(code.slice(-2));
   });
 
+  it.each(['Remote - QA', 'Remote, IT', 'Remote, HR'])('a department is no country (%s)', (place) => {
+    expect(parsePlace(place).countries.size).toBe(0);
+    expect(at(place).status).not.toBe('ineligible');
+    expect(at('Remote', `Location: ${place}`).status).not.toBe('ineligible');
+  });
+
   it('a first line "Remote (LATAM)" says who may apply; "Remote (US hours)" does not', () => {
     expect(at('Remote', 'Senior QA Engineer\nRemote (LATAM) · Full-time or contractor').scope).toBe('region');
     expect(at('Remote', 'Remote (US hours) · Full-time').scope).toBe('unstated');
