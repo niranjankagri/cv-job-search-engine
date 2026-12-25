@@ -221,7 +221,7 @@ checks that the published page is the new build. `dist/` uses relative paths, so
 
 | Suite | Count | What |
 |---|---:|---|
-| Unit, integration, regression (Vitest) | 807 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 3,000 jobs, and the wrong matches once seen on the real boards |
+| Unit, integration, regression (Vitest) | 814 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 3,000 jobs, and the wrong matches once seen on the real boards |
 | End-to-end (Playwright) | 113 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
 | Live contract | 26 | each real board and company system still answers, allows browser calls and can be read |
 

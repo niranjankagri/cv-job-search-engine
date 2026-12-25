@@ -64,6 +64,8 @@ const HIRES_IN: readonly RegExp[] = [
 ];
 /** "Location: Remote (Mexico)" as a line of its own. "Remote or Berlin" leaves the choice, so it is no limit. */
 const LOCATION_LINE = /^\W*(?:(?:job|work) )?location\W{0,4}:\W*(?=.*\bremote\b)(.{2,80})/i;
+/** A line that starts "Remote (LATAM)". */
+const REMOTE_LINE = /^\W*(?:fully |100% )?remote\s*\(([^)]{2,60})\)/i;
 const REMOTE_AS_CHOICE = /\bremote\s*(?:\bor\b|\/)|(?:\bor\b|\/)\s*remote\b/i;
 const HIRES_EVERYWHERE =
   /\b(?:anywhere in the world|work from anywhere(?! in)|remote[- ]?,?\s?worldwide|worldwide remote|(?:candidates|applicants|people) worldwide|from any country|no location restrictions?|location[- ]independent)\b/i;
@@ -74,7 +76,7 @@ export function readHiringLimit(description: string): HiringLimit | undefined {
   const sentences = sentencesOf(description);
   for (const sentence of sentences) {
     if (NO_LIMIT.test(sentence)) continue;
-    for (const regex of REMOTE_AS_CHOICE.test(sentence) ? HIRES_IN : [LOCATION_LINE, ...HIRES_IN]) {
+    for (const regex of REMOTE_AS_CHOICE.test(sentence) ? HIRES_IN : [LOCATION_LINE, REMOTE_LINE, ...HIRES_IN]) {
       const where = regex.exec(sentence)?.[1];
       if (!where || /\b(?:time ?zones?|hours|overlap)\b/i.test(where)) continue;
       const place = parsePlace(where);

@@ -15,6 +15,9 @@ export interface Place {
   readonly unknown: boolean;
 }
 
+/** "Quezon City, Remote, PH": a code at the end. IN and DE are Indiana and Delaware as often as India and Germany. */
+const CODE_AT_END = /[,-] ?(?!IN$|DE$)([A-Z]{2})$/;
+
 export function parsePlace(text: string): Place {
   const countries = new Set<string>();
   const regions = new Set<Region>();
@@ -31,6 +34,8 @@ export function parsePlace(text: string): Place {
   }
   for (const [regex, codes] of COUNTRY_GROUPS) if (regex.test(text)) codes.forEach((code) => countries.add(code));
   if (countries.size === 0 && US_STATE.test(text)) countries.add('US');
+  const code = countries.size === 0 ? CODE_AT_END.exec(text.trim())?.[1] : undefined;
+  if (code && countryByCode(code)) countries.add(code);
   for (const [regex, value] of REGION_WORDS) {
     if (!regex.test(text)) continue;
     if (value === 'anywhere') anywhere = true;

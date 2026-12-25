@@ -82,7 +82,7 @@ export class SkillRule implements ScoringRule {
         text: !units.length
           ? `Mentions your skills: ${listOf(allMatched)}`
           : units.some(isAlternative)
-            ? `You meet ${met.length} of its ${units.length} skill requirements: ${names}`
+            ? `You meet ${met.length} of its ${units.length} skill requirements, with ${names}`
             : `${met.length} of the ${units.length} skills it names are yours: ${names}`,
       },
     ];
