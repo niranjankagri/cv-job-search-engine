@@ -15,8 +15,11 @@ export interface Place {
   readonly unknown: boolean;
 }
 
-/** "Quezon City, Remote, PH": a code at the end. IN and DE are Indiana and Delaware as often as India and Germany. */
-const CODE_AT_END = /[,-] ?(?!IN$|DE$)([A-Z]{2})$/;
+/**
+ * "Quezon City, Remote, PH": a code at the end. Left out: IN and DE (also Indiana and Delaware), and QA, IT and HR,
+ * because "Remote - QA" names a department and not Qatar.
+ */
+const CODE_AT_END = /[,-] ?(?!(?:IN|DE|QA|IT|HR)$)([A-Z]{2})$/;
 
 export function parsePlace(text: string): Place {
   const countries = new Set<string>();
