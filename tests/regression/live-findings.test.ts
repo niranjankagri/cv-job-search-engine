@@ -149,3 +149,35 @@ describe('the number of skills and the names beside it', () => {
     expect(text).toBe('2 of the 2 skills it names are yours: Java, SQL. Also in the text: Quillwork Suite');
   });
 });
+
+describe('an automation engineer in India (search of 25 Dec 2026)', () => {
+  const at = (location: string, text = '') =>
+    score(aJob().titled('QA Engineer').remoteFor(location).describedAs(text).build(), seniorTester().build())
+      .eligibility;
+
+  it('a country code at the end of the place is read', () => {
+    expect(at('Quezon City, Remote, PH').scope).toBe('country');
+    expect(at('Remote, PH').status).toBe('ineligible');
+  });
+
+  it.each(['AR', 'Remote, IN', 'Remote, DE'])('a code that is also a state of the US stays as it was (%s)', (code) => {
+    expect([...parsePlace(code).countries]).not.toContain(code.slice(-2));
+  });
+
+  it('a first line "Remote (LATAM)" says who may apply; "Remote (US hours)" does not', () => {
+    expect(at('Remote', 'Senior QA Engineer\nRemote (LATAM) · Full-time or contractor').scope).toBe('region');
+    expect(at('Remote', 'Remote (US hours) · Full-time').scope).toBe('unstated');
+  });
+
+  it('a law about exports is no skill in administration', () => {
+    const text = 'Under the Export Administration Regulations (EAR) the company is required to ensure compliance.';
+    expect(skillRequirements('', [], text)).toEqual([]);
+  });
+
+  it('with alternatives the names are not presented as the number that is met', () => {
+    const job = aJob().describedAs('Java or Python is required. Selenium or Playwright is required.').build();
+    const person = aProfile().withSkills('Java', 'Python', 'Selenium', 'Playwright').build();
+    const text = score(job, person).breakdown.find((r) => r.rule === 'skills')?.reasons[0]?.text;
+    expect(text).toBe('You meet 2 of its 2 skill requirements, with Java, Python, Selenium, Playwright');
+  });
+});
