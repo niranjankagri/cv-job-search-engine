@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parsePlace } from '../../src/match/place';
+import { skillRequirements } from '../../src/match/requirements';
 import { Scorer } from '../../src/match/scorer';
 import type { Job, Profile } from '../../src/model/types';
 import { aJob, TODAY } from '../builders/job-builder';
@@ -89,5 +90,62 @@ describe('testing metal is not testing software', () => {
     const { verdict, score: points } = score(aJob().titled(title).describedAs(text).remoteFor('India').build(), senior);
     expect(points).toBeLessThan(40);
     expect(verdict).toBe('weak');
+  });
+});
+
+describe('a nurse in Denmark (search of 25 Dec 2026)', () => {
+  const nurseIn = (country: string) =>
+    aProfile()
+      .withTitles('Registered Nurse')
+      .withSkills('Nursing', 'Patient care')
+      .withExperience(11, 'senior')
+      .livingIn(country)
+      .build();
+  const at = (location: string, text: string, person = nurseIn('DK')) =>
+    score(aJob().titled('Registered Nurse').remoteFor(location).describedAs(text).build(), person).eligibility;
+
+  it.each(['Location: Remote (Mexico)', 'Location: United States, Remote', '**Location:** Remote, Canada'])(
+    'a board that only says "Remote" does not hide the place in the text (%s)',
+    (line) => {
+      const { status, scope } = at('Remote', `Role Type: Contractor\n${line}\nYou review care plans.`);
+      expect({ status, scope }).toEqual({ status: 'ineligible', scope: 'country' });
+    },
+  );
+
+  it.each(['Location: Remote or Berlin', 'Location: Berlin / Remote', 'Location: Remote'])(
+    'a place that is only one of the choices is no limit (%s)',
+    (line) => expect(at('Remote', line).scope).toBe('unstated'),
+  );
+
+  it.each([
+    'Compact multi-state licensure (RN compact) required',
+    'An active RN license with NLC (Nurse Licensure Compact) multi-state privileges',
+    'You hold an active 50-state license',
+  ])('a licence of the United States is a question for someone elsewhere (%s)', (text) => {
+    const elsewhere = at('Worldwide', text);
+    expect(elsewhere.status).toBe('check');
+    expect(elsewhere.issues[0]).toMatchObject({ topic: 'licence', evidence: text });
+    expect(at('Worldwide', text, nurseIn('US')).status).toBe('eligible');
+  });
+
+  it('a multi-state company asks for no licence', () => {
+    expect(at('Worldwide', 'We run clinics in a multi-state network.').status).toBe('eligible');
+  });
+
+  it('a notice about the data of applicants names no required skill', () => {
+    const notice =
+      'We retain candidate information for as long as necessary to support our recruiting process and comply with the law.';
+    expect(skillRequirements('', [], notice)).toEqual([]);
+    const recruiter = skillRequirements('', [], 'Experience with recruiting is required.');
+    expect(recruiter.map((r) => r.necessity)).toEqual(['mandatory']);
+  });
+});
+
+describe('the number of skills and the names beside it', () => {
+  it('a skill the posting does not ask for is not counted among those it does', () => {
+    const person = aProfile().withSkills('Java', 'SQL').withCustomSkills('Quillwork Suite').build();
+    const job = aJob().describedAs('Java and SQL are required. Our team likes Quillwork Suite.').build();
+    const text = score(job, person).breakdown.find((r) => r.rule === 'skills')?.reasons[0]?.text;
+    expect(text).toBe('2 of the 2 skills it names are yours: Java, SQL. Also in the text: Quillwork Suite');
   });
 });

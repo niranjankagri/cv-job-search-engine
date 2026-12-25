@@ -69,14 +69,21 @@ export class SkillRule implements ScoringRule {
     const depth = Math.min(1, weighted / 4);
     const points = Math.round(this.max * (0.55 * coverage + 0.45 * depth) * 10) / 10;
 
+    // The number counts what the posting asks for, so only those names stand beside it.
+    const asks = new Set(units.flatMap((unit) => unit.skills));
+    const [counted, extra] = [allMatched.filter((s) => asks.has(s)), allMatched.filter((s) => !asks.has(s))];
+    const names =
+      counted.length > 0 && extra.length > 0
+        ? `${listOf(counted)}. Also in the text: ${listOf(extra)}`
+        : listOf(allMatched);
     const reasons: Reason[] = [
       {
         kind: 'plus',
         text: !units.length
           ? `Mentions your skills: ${listOf(allMatched)}`
           : units.some(isAlternative)
-            ? `You meet ${met.length} of its ${units.length} skill requirements: ${listOf(allMatched)}`
-            : `${met.length} of the ${units.length} skills it names are yours: ${listOf(allMatched)}`,
+            ? `You meet ${met.length} of its ${units.length} skill requirements: ${names}`
+            : `${met.length} of the ${units.length} skills it names are yours: ${names}`,
       },
     ];
     const lacks = (necessity: string) =>

@@ -72,7 +72,7 @@ the settings.
   general skills such as "communication" 39, one in a language you lack or with too few of its required skills 59, one that
   says too little to judge 69. A job for beginners gets 39 at most for someone with years of experience, one clearly
   below or above your level 59. A strong match starts at 70. You can change every limit in the settings.
-- **Eligibility** looks at place, work permit, visa, relocation, language, time zone, contract and closing date. Visa and
+- **Eligibility** looks at place, work permit, visa, relocation, language, time zone, contract, closing date and licences that only count in the United States. Visa and
   relocation are *available*, *not available*, *conflicting* or *not mentioned*, with the sentence of the posting. Not
   mentioned is never shown as a yes.
 - **Personal recommendations** (off at first) learn from what you save, dismiss and rate, and move jobs up or down **in
@@ -221,8 +221,8 @@ checks that the published page is the new build. `dist/` uses relative paths, so
 
 | Suite | Count | What |
 |---|---:|---|
-| Unit, integration, regression (Vitest) | 795 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 3,000 jobs, and the wrong matches once seen on the real boards |
-| End-to-end (Playwright) | 112 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
+| Unit, integration, regression (Vitest) | 807 | reading CVs, every rule, eligibility, board adapters on recorded answers, search with failing and slow boards, filters, documents, exports, storage migration, backup, statistics, speed with 3,000 jobs, and the wrong matches once seen on the real boards |
+| End-to-end (Playwright) | 113 | the paths above in Chromium, on a phone layout, and the main ones in Firefox and WebKit; accessibility (axe) in light and dark; nothing wider than the screen; no personal detail in any request |
 | Live contract | 26 | each real board and company system still answers, allows browser calls and can be read |
 
 The end-to-end tests answer the boards from `tests/fixtures/api` and fix the clock, so they need no internet and give the
@@ -241,6 +241,12 @@ comes from builders (`tests/builders`), pages are behind page objects (`e2e/page
   print: the PDF library cannot shape their letters, and the app says so.
 - LinkedIn and Indeed forbid programs to collect their jobs, so they stay links. Company systems other than the seven named
   cannot be searched.
+
+## Feedback
+
+Tried it with your CV and something was wrong or missing? [Open an issue](https://github.com/niranjankagri/cv-job-search-engine/issues/new/choose):
+a wrong score (with the link to the posting), a CV that was read wrongly, a missing job board, field or country. Issues are
+public, so please do not attach your CV.
 
 ## Troubleshooting
 

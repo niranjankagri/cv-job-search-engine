@@ -226,6 +226,9 @@ export function startApp(root: HTMLElement, controller: Controller, now: () => D
   showTheme(state);
 }
 
+/** Opens a choice of two short forms (.github/ISSUE_TEMPLATE). Nothing from the app is sent along. */
+const FEEDBACK_URL = 'https://github.com/niranjankagri/cv-job-search-engine/issues/new/choose';
+
 function footer(controller: Controller): HTMLElement {
   // The boards behind the server are named once it has answered.
   const boards = h('span', {});
@@ -255,6 +258,17 @@ function footer(controller: Controller): HTMLElement {
         css: 'link',
         'data-testid': 'privacy-link',
       }),
+    ),
+    h(
+      'p',
+      {},
+      'Something wrong or missing? ',
+      h(
+        'a',
+        { href: FEEDBACK_URL, target: '_blank', rel: 'noopener', 'data-testid': 'feedback-link' },
+        'Report a problem or suggest something',
+      ),
+      ' (public, on GitHub: leave out personal details).',
     ),
   );
 }

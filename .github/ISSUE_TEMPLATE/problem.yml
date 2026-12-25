@@ -1,0 +1,24 @@
+name: Something is wrong
+description: A wrong score, a CV read wrongly, a board that fails, a page that looks broken
+title: 'Problem: '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Please do not attach your CV and leave out names, addresses and phone numbers.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: Which job or which part of the CV?
+      description: For a wrong score, the link to the posting, the score and your role help most.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome on Windows, Safari on iPhone

@@ -26,6 +26,15 @@ test.describe('pages', () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test('a shared link has a preview card, and problems can be reported from every page', async ({ cv: _cv, page }) => {
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+    const card = await page.request.get(new URL(image!).pathname.split('/').pop()!);
+    expect(card.headers()['content-type']).toBe('image/png');
+    const link = page.getByTestId('feedback-link');
+    await expect(link).toHaveAttribute('href', /cv-job-search-engine\/issues\/new\/choose$/);
+    await expect(link).toHaveAttribute('rel', 'noopener');
+  });
+
   test('back, forward and a reload keep the page', async ({ cv, app, tracker, page }) => {
     await cv.useSample('nurse');
     await app.open('Application Tracker');

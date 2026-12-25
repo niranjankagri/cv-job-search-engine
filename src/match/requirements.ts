@@ -88,6 +88,10 @@ const HEADINGS: ReadonlyArray<[Necessity, RegExp]> = [
   ],
 ];
 
+/** "We retain candidate information as long as necessary to support our recruiting process" asks for nothing. */
+const PRIVACY_NOTICE =
+  /\bwe\b[^.]{0,40}\b(?:retain|process|store|collect|use|keep)\b[^.]{0,30}\b(?:candidate|applicant|personal|your)\w*\s+(?:personal )?(?:information|data)\b/i;
+
 /** Not after "e.g." and the like. */
 const SENTENCE_END = /(?:(?<!\b(?:e\.\s?g|i\.\s?e|z\.\s?b))[.!?](?=\s|$)|;)/gi;
 
@@ -247,7 +251,7 @@ export function readRequirements(title: string, tags: readonly string[], descrip
     const sentences = cut(line.text, SENTENCE_END, line.start);
     for (const [i, sentence] of sentences.entries()) {
       const inside = lineHits.filter((hit) => hit.index >= sentence.start && hit.index < sentence.end);
-      if (inside.length === 0) continue;
+      if (inside.length === 0 || PRIVACY_NOTICE.test(sentence.text)) continue;
       // "Java, Ruby. Either language is sufficient."
       const next = sentences[i + 1];
       const nextNamesNone = next && !lineHits.some((hit) => hit.index >= next.start && hit.index < next.end);

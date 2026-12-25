@@ -62,6 +62,9 @@ const HIRES_IN: readonly RegExp[] = [
   /\b(?:cannot|can't|unable to|do not|don't)\s+(?:hire|employ)\s+(?:\w+ ){0,3}outside(?: of)?\s+([^.;\n]{2,60})/i,
   /\bremote(?:ly)?\s+(?:from\s+)?(?:within|across|anywhere in|in|from)\s+([^.;\n]{2,60})/i,
 ];
+/** "Location: Remote (Mexico)" as a line of its own. "Remote or Berlin" leaves the choice, so it is no limit. */
+const LOCATION_LINE = /^\W*(?:(?:job|work) )?location\W{0,4}:\W*(?=.*\bremote\b)(.{2,80})/i;
+const REMOTE_AS_CHOICE = /\bremote\s*(?:\bor\b|\/)|(?:\bor\b|\/)\s*remote\b/i;
 const HIRES_EVERYWHERE =
   /\b(?:anywhere in the world|work from anywhere(?! in)|remote[- ]?,?\s?worldwide|worldwide remote|(?:candidates|applicants|people) worldwide|from any country|no location restrictions?|location[- ]independent)\b/i;
 const NO_LIMIT = /\b(?:not|no need|needn't|don't|doesn't)\b[^.;\n]{0,20}\b(?:need|have|required|must|matter)\b/i;
@@ -71,7 +74,7 @@ export function readHiringLimit(description: string): HiringLimit | undefined {
   const sentences = sentencesOf(description);
   for (const sentence of sentences) {
     if (NO_LIMIT.test(sentence)) continue;
-    for (const regex of HIRES_IN) {
+    for (const regex of REMOTE_AS_CHOICE.test(sentence) ? HIRES_IN : [LOCATION_LINE, ...HIRES_IN]) {
       const where = regex.exec(sentence)?.[1];
       if (!where || /\b(?:time ?zones?|hours|overlap)\b/i.test(where)) continue;
       const place = parsePlace(where);
@@ -82,16 +85,28 @@ export function readHiringLimit(description: string): HiringLimit | undefined {
   return open ? { place: parsePlace('Worldwide'), evidence: quote(open) } : undefined;
 }
 
+/** Licences that only exist in the United States: nursing compacts and "licensed in all 50 states". */
+const US_LICENCE =
+  /\bnurse licensure compact\b|\bcompact (?:multi-?\s?state )?(?:rn )?licen[sc]\w*|\brn compact\b|\bmulti-?\s?state (?:rn |nursing |compact )?(?:licen[sc]\w*|privileges?)\b|\b(?:50|fifty)[- ]state licen[sc]\w*|\blicen[sc]ed in all (?:50|fifty) states\b/i;
+
+export interface LicenceDemand {
+  /** Where the licence is given. */
+  readonly country: string;
+  readonly evidence: string;
+}
+
 export interface PostingStatements {
   readonly visa: Statement;
   readonly relocation: Statement;
   readonly workRight?: WorkRight;
+  readonly licence?: LicenceDemand;
 }
 
 export function readStatements(description: string): PostingStatements {
   const sentences = sentencesOf(description);
   const citizen = sentences.find((sentence) => CITIZENSHIP.test(sentence));
   const authorised = citizen ?? sentences.find((sentence) => AUTHORISED.test(sentence) && !/\bno\b/i.test(sentence));
+  const licensed = sentences.find((sentence) => US_LICENCE.test(sentence));
   return {
     visa: read(sentences, VISA_TOPIC),
     relocation: read(sentences, RELOCATION_TOPIC),
@@ -100,5 +115,6 @@ export function readStatements(description: string): PostingStatements {
           workRight: { place: parsePlace(authorised), citizenship: citizen !== undefined, evidence: quote(authorised) },
         }
       : {}),
+    ...(licensed ? { licence: { country: 'US', evidence: quote(licensed) } } : {}),
   };
 }
