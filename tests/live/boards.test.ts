@@ -11,6 +11,7 @@ import { KNOWN_COMPANIES } from '../../src/jobs/company-catalog';
 import { createSource, SOURCE_IDS } from '../../src/jobs/source-factory';
 import { COMPANY_PLATFORMS, CompanyBoardSource } from '../../src/jobs/sources/company-boards';
 import type { CompanyPlatform } from '../../src/model/types';
+import { expectReadableCompanyPage } from './company-contract';
 
 const viaServer = SOURCE_IDS.filter((id) => createSource(id).info.needs);
 
@@ -72,13 +73,5 @@ const exampleOf = (platform: CompanyPlatform) =>
 describe.each(platforms)('company pages on %s (live)', (platform) => {
   const source = new CompanyBoardSource(exampleOf(platform));
 
-  it('answers browsers with jobs the adapter can read', async () => {
-    const url = source.urls()[0] ?? '';
-    const response = await fetch(url, { headers: { Origin: 'https://example.github.io' } });
-    expect(response.headers.get('access-control-allow-origin')).toMatch(/^(\*|https:\/\/example\.github\.io)$/);
-    for (const job of source.parse(await response.json())) {
-      expect(job.url).toMatch(/^https?:/);
-      expect(job.description.length).toBeGreaterThan(50);
-    }
-  });
+  it('answers browsers with jobs the adapter can read', () => expectReadableCompanyPage(source));
 });
