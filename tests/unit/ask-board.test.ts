@@ -50,7 +50,8 @@ describe('liveTest', () => {
     );
     try {
       await test({ skip: skip as never });
-      return { skipped: skip.mock.calls.length, warned: warn.mock.calls.length };
+      const warnings = warn.mock.calls.filter(([text]) => /^::warning /m.test(String(text)));
+      return { skipped: skip.mock.calls.length, warned: warnings.length };
     } finally {
       warn.mockRestore();
     }

@@ -49,7 +49,8 @@ export function liveTest(
       await run(ask);
     } catch (error) {
       if (!(error instanceof BotCheckError) || !onGitHub) throw error;
-      console.warn(`::warning title=Board not checked::${error.message}`);
+      // On a line of its own: Vitest puts colour codes before the text, and GitHub only reads a command at a line's start
+      console.warn(`\n::warning title=Board not checked::${error.message}`);
       context.skip(error.message);
     }
   };
